@@ -42,7 +42,16 @@ def load_supplier_quotes_csv(
             ):
                 continue
 
-            try:
+                        try:
+                supplier = (row.get("supplier") or "").strip()
+                currency = (row.get("currency") or "").strip()
+
+                if not supplier:
+                    raise ValueError("supplier name must not be empty")
+
+                if not currency:
+                    raise ValueError("currency must not be empty")
+
                 values = {}
                 for column, default in OPTIONAL_COLUMNS.items():
                     raw_value = row.get(column)
@@ -52,9 +61,9 @@ def load_supplier_quotes_csv(
                     )
 
                 quotes.append(
-                    SupplierQuote(
-                        supplier=row["supplier"],
-                        currency=row["currency"],
+                                        SupplierQuote(
+                        supplier=supplier,
+                        currency=currency,
                         goods_cost=float(row["goods_cost"]),
                         **values,
                     )
