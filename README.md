@@ -20,7 +20,10 @@ python -m pip install -e .
 python -m pytest
 ```
 
-## Example
+
+## Examples
+
+### 1. Calculate landed cost and margin
 
 ```python
 from opentradekit import calculate_landed_cost, calculate_margin
@@ -32,13 +35,55 @@ landed = calculate_landed_cost(
     duty_rate=0.05,
     other_fees=30,
 )
+
 print(landed.total)  # 1227.0
 
-margin = calculate_margin(cost=landed.total, selling_price=1500)
+margin = calculate_margin(
+    cost=landed.total,
+    selling_price=1500,
+)
+
 print(margin.gross_margin_percent)
 ```
 
-All monetary inputs must use the same currency. Rates are decimals (5% = `0.05`).
+### 2. Compare supplier quotes
+
+```python
+from opentradekit import SupplierQuote, compare_suppliers
+
+quotes = [
+    SupplierQuote(
+        supplier="Supplier A",
+        currency="USD",
+        goods_cost=1000,
+        freight=200,
+    ),
+    SupplierQuote(
+        supplier="Supplier B",
+        currency="USD",
+        goods_cost=900,
+        freight=50,
+    ),
+    SupplierQuote(
+        supplier="Supplier C",
+        currency="USD",
+        goods_cost=1100,
+    ),
+]
+
+results = compare_suppliers(quotes)
+
+for result in results:
+    print(
+        result.supplier,
+        result.currency,
+        result.landed_cost.total,
+    )
+```
+
+The results are sorted from the lowest to the highest landed cost.
+
+All quotes must use the same currency. Duplicate supplier names are rejected.
 
 ## Contributing
 
