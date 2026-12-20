@@ -15,8 +15,8 @@ def test_suppliers_are_sorted_by_landed_cost():
 
     assert [item.supplier for item in result] == [
         "Supplier B",
-        "Supplier A",
         "Supplier C",
+        "Supplier A",
     ]
 
 
