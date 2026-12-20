@@ -91,3 +91,38 @@ def test_save_supplier_comparisons_csv(tmp_path):
     assert len(rows) == 2
     assert rows[0]["supplier"] == "Supplier B"
     assert float(rows[0]["landed_cost"]) == 950
+
+def test_blank_supplier_name_is_rejected(tmp_path):
+    file_path = tmp_path / "suppliers.csv"
+    file_path.write_text(
+        "supplier,currency,goods_cost\n"
+        ",USD,1000\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="row 2"):
+        load_supplier_quotes_csv(file_path)
+
+
+def test_blank_currency_is_rejected(tmp_path):
+    file_path = tmp_path / "suppliers.csv"
+    file_path.write_text(
+        "supplier,currency,goods_cost\n"
+        "Supplier A,,1000\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="row 2"):
+        load_supplier_quotes_csv(file_path)
+
+
+def test_blank_goods_cost_is_rejected(tmp_path):
+    file_path = tmp_path / "suppliers.csv"
+    file_path.write_text(
+        "supplier,currency,goods_cost\n"
+        "Supplier A,USD,\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="row 2"):
+        load_supplier_quotes_csv(file_path)
