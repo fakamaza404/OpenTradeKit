@@ -105,18 +105,16 @@ Create a CSV file with the following columns:
 supplier,currency,goods_cost,freight,insurance,duty_rate,other_fees
 Supplier A,USD,1000,100,20,0.05,30
 Supplier B,USD,900,80,15,0.05,25
+```
 
-Supplier A,USD,1000,100,20,0.05,30
-Supplier B,USD,900,80,15,0.05,25
+Required columns:
+- `supplier` — supplier name.
+- `currency` — currency code.
+- `goods_cost` — cost of goods.
 
-Обязательные столбцы:
-- `supplier` — название поставщика.
-- `currency` — валюта.
-- `goods_cost` — стоимость товара.
+All other columns are optional and default to `0`.
 
-Остальные столбцы необязательны. Если они отсутствуют, их значения принимаются равными `0`.
-
-### Загрузка данных
+### Load data
 
 ```python
 from opentradekit import load_supplier_quotes_csv
@@ -124,7 +122,7 @@ from opentradekit import load_supplier_quotes_csv
 quotes = load_supplier_quotes_csv("suppliers.csv")
 ```
 
-### Экспорт результатов сравнения
+### Export comparison results
 
 ```python
 from opentradekit import (
@@ -140,4 +138,4 @@ save_supplier_comparisons_csv(
 )
 ```
 
-В итоговый CSV-файл включаются данные о поставщиках и рассчитанная стоимость поставки (landed cost).
+The exported CSV file includes supplier details and calculated landed costs.
