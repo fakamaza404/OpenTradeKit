@@ -92,3 +92,52 @@ Issues and pull requests are welcome. Please include tests for bug fixes and new
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## CSV Import and Export
+
+OpenTradeKit supports importing supplier quotes from CSV files and exporting comparison results.
+
+### Import supplier quotes
+
+Create a CSV file with the following columns:
+
+```csv
+supplier,currency,goods_cost,freight,insurance,duty_rate,other_fees
+Supplier A,USD,1000,100,20,0.05,30
+Supplier B,USD,900,80,15,0.05,25
+
+Supplier A,USD,1000,100,20,0.05,30
+Supplier B,USD,900,80,15,0.05,25
+
+Обязательные столбцы:
+- `supplier` — название поставщика.
+- `currency` — валюта.
+- `goods_cost` — стоимость товара.
+
+Остальные столбцы необязательны. Если они отсутствуют, их значения принимаются равными `0`.
+
+### Загрузка данных
+
+```python
+from opentradekit import load_supplier_quotes_csv
+
+quotes = load_supplier_quotes_csv("suppliers.csv")
+```
+
+### Экспорт результатов сравнения
+
+```python
+from opentradekit import (
+    compare_suppliers,
+    save_supplier_comparisons_csv,
+)
+
+results = compare_suppliers(quotes)
+
+save_supplier_comparisons_csv(
+    results,
+    "comparison_results.csv",
+)
+```
+
+В итоговый CSV-файл включаются данные о поставщиках и рассчитанная стоимость поставки (landed cost).
