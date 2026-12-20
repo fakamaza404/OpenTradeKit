@@ -42,49 +42,6 @@ def load_supplier_quotes_csv(
             ):
                 continue
 
-                       """CSV import and export helpers for supplier comparisons."""
-
-import csv
-from pathlib import Path
-from typing import Iterable
-
-from .suppliers import SupplierComparison, SupplierQuote
-
-
-REQUIRED_COLUMNS = {"supplier", "currency", "goods_cost"}
-
-OPTIONAL_COLUMNS = {
-    "freight": 0,
-    "insurance": 0,
-    "duty_rate": 0,
-    "other_fees": 0,
-}
-
-
-def load_supplier_quotes_csv(
-    file_path: str | Path,
-) -> list[SupplierQuote]:
-    """Load supplier quotes from a CSV file."""
-    quotes = []
-
-    with open(file_path, "r", encoding="utf-8-sig", newline="") as csv_file:
-        reader = csv.DictReader(csv_file)
-
-        if reader.fieldnames is None:
-            raise ValueError("CSV file is empty or has no header")
-
-        missing = REQUIRED_COLUMNS - set(reader.fieldnames)
-        if missing:
-            raise ValueError(
-                f"Missing required CSV columns: {', '.join(sorted(missing))}"
-            )
-
-        for row_number, row in enumerate(reader, start=2):
-            if not row or not any(
-                value and value.strip() for value in row.values() if value
-            ):
-                continue
-
             try:
                 supplier = (row.get("supplier") or "").strip()
                 currency = (row.get("currency") or "").strip()
