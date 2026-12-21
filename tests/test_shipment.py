@@ -104,3 +104,33 @@ def test_invalid_basis_values_rejected():
 def test_invalid_line_type_rejected():
     with pytest.raises(ValueError, match="ShipmentLine"):
         allocate_shipment_charges(["A"], [ShipmentCharge("Freight", "10")])
+
+
+def test_allocates_by_volume_and_keeps_each_charge_total():
+    result = allocate_shipment_charges(
+        [
+            ShipmentLine("A", volume="0.5"),
+            ShipmentLine("B", volume="1.5"),
+            ShipmentLine("C", volume="2"),
+        ],
+        [
+            ShipmentCharge("Container freight", "400", "volume"),
+            ShipmentCharge("Port handling", "80", "equal"),
+        ],
+    )
+
+    assert [line.line_id for line in result] == ["A", "B", "C"]
+    assert sum((line.allocations[0][1] for line in result), Decimal("0")) == Decimal("400")
+    assert sum((line.allocations[1][1] for line in result), Decimal("0")) == Decimal("80")
+    assert [line.total for line in result] == [
+        Decimal("130"), Decimal("230"), Decimal("120")
+    ]
+
+
+def test_zero_charge_is_allocated_as_zero():
+    result = allocate_shipment_charges(
+        [ShipmentLine("A", goods_value="1"), ShipmentLine("B", goods_value="3")],
+        [ShipmentCharge("No charge", "0", "value")],
+    )
+
+    assert [line.total for line in result] == [Decimal("0"), Decimal("0")]
