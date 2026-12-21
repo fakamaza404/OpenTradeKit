@@ -380,3 +380,15 @@ def test_dated_rate_currency_codes_are_normalized_case_insensitively():
     assert result.currency == "CNY"
     assert result.conversion.converted_quote.currency == "CNY"
     assert result.conversion.converted_quote.goods_cost == pytest.approx(72)
+
+
+
+def test_currency_conversion_rejects_exchange_rate_too_large_for_float():
+    from opentradekit import convert_supplier_quote
+
+    with pytest.raises(ValueError, match="exchange_rate must be a number"):
+        convert_supplier_quote(
+            SupplierQuote("A", "USD", 100),
+            target_currency="CNY",
+            exchange_rate=10**10000,
+        )
