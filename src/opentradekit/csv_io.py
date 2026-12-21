@@ -1,6 +1,7 @@
 """CSV import and export helpers for supplier comparisons."""
 
 import csv
+import json
 from datetime import date, datetime
 from pathlib import Path
 from typing import Iterable
@@ -332,3 +333,151 @@ def load_quote_conversions_csv(
     if not records:
         raise ValueError("CSV file contains no quote conversion records")
     return records
+
+
+
+def save_quote_conversions_json(
+    conversions: Iterable[SupplierQuoteConversion],
+    file_path: str | Path,
+) -> None:
+    """Save conversion audit records as versioned JSON with rate provenance."""
+    records = []
+    for record in conversions:
+        if not isinstance(record, SupplierQuoteConversion):
+            raise ValueError("each item must be a SupplierQuoteConversion")
+        original = record.original_quote
+        converted = record.converted_quote
+        rate = record.exchange_rate
+        expected = convert_supplier_quote_with_rate(original, exchange_rate=rate)
+        if converted != expected.converted_quote:
+            raise ValueError(
+                "converted quote does not match the original quote and exchange rate"
+            )
+        records.append({
+            "supplier": original.supplier,
+            "source_currency": original.currency,
+            "target_currency": converted.currency,
+            "original": {
+                "goods_cost": str(original.goods_cost),
+                "freight": str(original.freight),
+                "insurance": str(original.insurance),
+                "duty_rate": str(original.duty_rate),
+                "other_fees": str(original.other_fees),
+            },
+            "converted": {
+                "goods_cost": str(converted.goods_cost),
+                "freight": str(converted.freight),
+                "insurance": str(converted.insurance),
+                "duty_rate": str(converted.duty_rate),
+                "other_fees": str(converted.other_fees),
+            },
+            "exchange_rate": {
+                "rate": str(rate.rate),
+                "rate_date": rate.rate_date.isoformat() if rate.rate_date else None,
+                "fetched_at": rate.fetched_at.isoformat(),
+                "source": rate.source,
+            },
+        })
+    if not records:
+        raise ValueError("at least one quote conversion record is required")
+    payload = {"schema_version": 1, "records": records}
+    with open(file_path, "w", encoding="utf-8", newline="\\n") as stream:
+        json.dump(payload, stream, ensure_ascii=False, indent=2, allow_nan=False)
+        stream.write("\\n")
+
+
+def load_quote_conversions_json(
+    file_path: str | Path,
+) -> list[SupplierQuoteConversion]:
+    """Load and validate version-1 JSON conversion audit records."""
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON object key: {key}")
+            result[key] = value
+        return result
+
+    def reject_constant(value):
+        raise ValueError(f"invalid JSON numeric constant: {value}")
+
+    try:
+        with open(file_path, "r", encoding="utf-8") as stream:
+            payload = json.load(
+                stream, object_pairs_hook=unique_object, parse_constant=reject_constant
+            )
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError(f"invalid quote conversion JSON: {exc}") from exc
+
+    if not isinstance(payload, dict) or set(payload) != {"schema_version", "records"}:
+        raise ValueError("quote conversion JSON must contain schema_version and records")
+    if type(payload["schema_version"]) is not int or payload["schema_version"] != 1:
+        raise ValueError("unsupported quote conversion JSON schema_version; expected 1")
+    if not isinstance(payload["records"], list) or not payload["records"]:
+        raise ValueError("records must be a non-empty JSON array")
+
+    record_fields = {
+        "supplier", "source_currency", "target_currency",
+        "original", "converted", "exchange_rate",
+    }
+    amount_fields = {"goods_cost", "freight", "insurance", "duty_rate", "other_fees"}
+    rate_fields = {"rate", "rate_date", "fetched_at", "source"}
+    result = []
+    for index, raw in enumerate(payload["records"], start=1):
+        try:
+            if not isinstance(raw, dict) or set(raw) != record_fields:
+                raise ValueError("record has missing or unknown fields")
+            if any(not isinstance(raw[key], str) or not raw[key].strip()
+                   for key in ("supplier", "source_currency", "target_currency")):
+                raise ValueError("supplier and currency fields must be non-empty strings")
+            original_raw = raw["original"]
+            converted_raw = raw["converted"]
+            rate_raw = raw["exchange_rate"]
+            if not isinstance(original_raw, dict) or set(original_raw) != amount_fields:
+                raise ValueError("original amounts have missing or unknown fields")
+            if not isinstance(converted_raw, dict) or set(converted_raw) != amount_fields:
+                raise ValueError("converted amounts have missing or unknown fields")
+            if not isinstance(rate_raw, dict) or set(rate_raw) != rate_fields:
+                raise ValueError("exchange_rate has missing or unknown fields")
+            for group_name, group in (("original", original_raw), ("converted", converted_raw)):
+                if any(not isinstance(value, str) for value in group.values()):
+                    raise ValueError(f"{group_name} amounts must be decimal strings")
+            if not isinstance(rate_raw["rate"], str) or not isinstance(rate_raw["fetched_at"], str):
+                raise ValueError("exchange rate and fetched_at must be strings")
+            if not isinstance(rate_raw["source"], str) or not rate_raw["source"].strip():
+                raise ValueError("exchange rate source must be a non-empty string")
+            if rate_raw["rate_date"] is not None and not isinstance(rate_raw["rate_date"], str):
+                raise ValueError("rate_date must be an ISO date string or null")
+
+            original = SupplierQuote(
+                supplier=raw["supplier"],
+                currency=raw["source_currency"],
+                **{key: float(value) for key, value in original_raw.items()},
+            )
+            fetched_at = datetime.fromisoformat(rate_raw["fetched_at"])
+            if fetched_at.tzinfo is None or fetched_at.utcoffset() is None:
+                raise ValueError("fetched_at must include a timezone")
+            rate = ExchangeRate(
+                base_currency=raw["source_currency"].upper(),
+                quote_currency=raw["target_currency"].upper(),
+                rate=float(rate_raw["rate"]),
+                rate_date=date.fromisoformat(rate_raw["rate_date"]) if rate_raw["rate_date"] else None,
+                fetched_at=fetched_at,
+                source=rate_raw["source"],
+            )
+            conversion = convert_supplier_quote_with_rate(original, exchange_rate=rate)
+            if conversion.converted_quote.currency != raw["target_currency"].upper():
+                raise ValueError("target currency does not match exchange-rate quote currency")
+            for key, actual in (
+                ("goods_cost", conversion.converted_quote.goods_cost),
+                ("freight", conversion.converted_quote.freight),
+                ("insurance", conversion.converted_quote.insurance),
+                ("duty_rate", conversion.converted_quote.duty_rate),
+                ("other_fees", conversion.converted_quote.other_fees),
+            ):
+                if float(converted_raw[key]) != actual:
+                    raise ValueError(f"converted {key} does not match original amounts and exchange rate")
+            result.append(conversion)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"Invalid quote conversion JSON record {index}: {exc}") from exc
+    return result
