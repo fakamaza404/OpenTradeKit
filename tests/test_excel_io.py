@@ -1,4 +1,5 @@
 import pytest
+from dataclasses import replace
 
 openpyxl = pytest.importorskip("openpyxl")
 
@@ -154,7 +155,7 @@ def test_export_normalized_comparison_includes_original_and_fx_audit(tmp_path):
     workbook.close()
 
 
-def test_export_normalized_comparison_rejects_mixed_targets(tmp_path):
+def test_export_normalized_comparison_accepts_single_target_currency(tmp_path):
     quotes = [
         SupplierQuote("Supplier USD", "USD", 100),
         SupplierQuote("Supplier EUR", "EUR", 100),
@@ -176,3 +177,43 @@ def test_export_normalized_comparison_rejects_mixed_targets(tmp_path):
 def test_export_normalized_comparison_rejects_empty_list(tmp_path):
     with pytest.raises(ValueError, match="at least one"):
         save_normalized_supplier_comparisons_excel([], tmp_path / "empty.xlsx")
+
+
+
+def test_export_normalized_comparison_rejects_inconsistent_fx_currency(tmp_path):
+    quote = SupplierQuote("Supplier USD", "USD", 100)
+    rate = ExchangeRate(
+        "USD", "CNY", 7.2, date(2026, 12, 18),
+        datetime(2026, 12, 21, tzinfo=timezone.utc), "test",
+    )
+    result = compare_suppliers_in_currency(
+        [quote], exchange_rates=[rate], target_currency="CNY"
+    )[0]
+    bad_converted = replace(result.conversion.converted_quote, currency="EUR")
+    bad_conversion = replace(result.conversion, converted_quote=bad_converted)
+    bad_result = replace(result, conversion=bad_conversion)
+
+    with pytest.raises(ValueError, match="quote currency must match"):
+        save_normalized_supplier_comparisons_excel(
+            [bad_result], tmp_path / "bad_currency.xlsx"
+        )
+
+
+def test_export_normalized_comparison_rejects_inconsistent_landed_cost(tmp_path):
+    quote = SupplierQuote("Supplier USD", "USD", 100)
+    rate = ExchangeRate(
+        "USD", "CNY", 7.2, date(2026, 12, 18),
+        datetime(2026, 12, 21, tzinfo=timezone.utc), "test",
+    )
+    result = compare_suppliers_in_currency(
+        [quote], exchange_rates=[rate], target_currency="CNY"
+    )[0]
+    bad_result = replace(
+        result,
+        landed_cost=replace(result.landed_cost, other_fees=99),
+    )
+
+    with pytest.raises(ValueError, match="Landed cost does not match|landed cost does not match"):
+        save_normalized_supplier_comparisons_excel(
+            [bad_result], tmp_path / "bad_landed_cost.xlsx"
+        )
