@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a practical improvement to OpenTradeKit.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Describe the trade workflow or limitation this would address.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Explain what the API or user workflow should do.
+    validations:
+      required: true
+  - type: textarea
+    id: considerations
+    attributes:
+      label: Examples and constraints
+      description: Include sanitized examples, relevant standards, and edge cases.
+    validations:
+      required: false
