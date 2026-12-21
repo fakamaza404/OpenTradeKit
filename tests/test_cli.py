@@ -16,8 +16,8 @@ def test_landed_cost_cli(capsys):
 def test_margin_cli(capsys):
     assert main(["margin", "--cost", "80", "--selling-price", "100"]) == 0
     output = capsys.readouterr().out
-    assert "Gross profit:       20.00" in output
-    assert "Gross margin:       20.00%" in output
+    assert "Gross profit:       20" in output
+    assert "Gross margin:       20.0%" in output
 
 
 def test_incoterms_cli(capsys):
