@@ -137,6 +137,28 @@ class LocalStore:
             )
             return int(cursor.lastrowid)
 
+    def update_calculation(
+        self, calculation_id: int, *, currency: str, inputs: dict[str, str],
+        total: str, project_id: int | None = None,
+    ) -> None:
+        """Update an existing calculation without changing its original date."""
+        if not isinstance(currency, str) or len(currency.strip()) != 3 or not currency.strip().isascii() or not currency.strip().isalpha():
+            raise ValueError("currency must be a three-letter code")
+        if not isinstance(inputs, dict) or any(not isinstance(key, str) or not isinstance(value, str) for key, value in inputs.items()):
+            raise ValueError("calculation inputs must be a string dictionary")
+        if not isinstance(total, str) or not total.strip():
+            raise ValueError("calculation total must be a non-empty string")
+        with self._connect() as connection:
+            self._validate_project(connection, project_id)
+            cursor = connection.execute(
+                """UPDATE calculations
+                   SET currency = ?, inputs_json = ?, total = ?, project_id = ?
+                   WHERE id = ?""",
+                (currency.strip().upper(), json.dumps(inputs, sort_keys=True), total, project_id, calculation_id),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("calculation was not found")
+
     def list_calculations(
         self, limit: int = 100, *, project_id: int | None = None,
     ) -> list[dict[str, str | int | None]]:
