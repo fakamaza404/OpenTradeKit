@@ -377,6 +377,44 @@ CSV export produces structured line-level data, not a formatted or signed
 commercial document. PDF/Excel document layouts, signatures, seals, and
 jurisdiction-specific declarations are not currently generated.
 
+### Export trade documents to PDF
+
+PDF support is optional. Install it with:
+
+```bash
+python -m pip install -e ".[pdf]"
+```
+
+Export a commercial invoice, proforma invoice, or packing list from the same
+validated data model:
+
+```python
+from opentradekit import export_trade_document_pdf
+
+export_trade_document_pdf(invoice, "commercial_invoice.pdf")
+```
+
+Packing lists are laid out in landscape orientation; invoice documents use
+portrait A4. Long tables repeat their header on subsequent pages, and the
+footer includes the document number, issue date, and page number.
+
+ReportLab's built-in Helvetica font covers a limited character set. For
+Cyrillic or other scripts, supply a licensed TrueType font that contains the
+required glyphs:
+
+```python
+export_trade_document_pdf(
+    invoice,
+    "invoice.pdf",
+    font_path="/path/to/your/unicode-font.ttf",
+)
+```
+
+The caller is responsible for font licensing and embedding rights. PDF and
+Excel exports are practical starting layouts, not legally complete or
+jurisdiction-certified trade documents. Verify required fields and local
+customs, tax, banking, and contractual requirements before issuing them.
+
 ### Export trade documents to Excel
 
 The same trade-document data model can be exported to a formatted workbook.
