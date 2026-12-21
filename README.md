@@ -575,7 +575,42 @@ save_normalized_supplier_comparisons_excel(
 The **Normalized comparison** worksheet contains original quote amounts, source and target currencies, the applied rate, provider observation date, UTC retrieval timestamp, converted cost components, and landed cost. A second **Methodology** worksheet explains the calculation fields. Results are ranked by landed cost in the target currency. Identity conversions have no provider observation date, which is left blank rather than fabricated.
 
 
-## Contributing
+## Command-line interface
+
+Install OpenTradeKit, then run `opentradekit` (or
+`python -m opentradekit.cli`) from a terminal.
+
+Calculate landed cost using decimal arithmetic:
+
+```bash
+opentradekit landed-cost --goods-cost 1000 --freight 120 --insurance 20 --duty-rate 0.05 --other-fees 30
+```
+
+Calculate gross margin and markup:
+
+```bash
+opentradekit margin --cost 1228.50 --selling-price 1500
+```
+
+Inspect one Incoterms 2020 rule or list rules for a transport mode:
+
+```bash
+opentradekit incoterms CIP
+opentradekit incoterms --transport sea
+```
+
+Compare quotes from a CSV file and optionally save the ranked result:
+
+```bash
+opentradekit compare-csv suppliers.csv --output comparison.csv
+```
+
+The landed-cost duty base follows the library's documented simplified model
+(goods + freight + insurance); confirm the legally applicable customs value
+and duty base for the destination country. The CLI does not fetch exchange
+rates or convert currencies. Supplier CSV comparisons require all quotes to
+use the same currency. Monetary calculations do not apply currency rounding.
+\n## Contributing
 
 Issues and pull requests are welcome. Please include tests for bug fixes and new calculations. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
