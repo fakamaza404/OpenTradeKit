@@ -190,9 +190,16 @@ rate = get_exchange_rate("USD", "CNY")
 record = convert_supplier_quote_with_rate(quote, exchange_rate=rate)
 
 save_quote_conversions_csv([record], "conversion_history.csv")
+
+# Reopen the exported audit records later
+from opentradekit import load_quote_conversions_csv
+
+history = load_quote_conversions_csv("conversion_history.csv")
+for item in history:
+    print(item.original_quote, item.converted_quote, item.exchange_rate)
 ```
 
-The CSV is intended as an exportable audit trail. It does not replace the original supplier invoice or official customs and accounting records.
+The importer validates the required fields, timezone-aware retrieval timestamp, and converted monetary amounts against the original quote and recorded rate. This detects inconsistent or manually altered conversion values, but a CSV file is not a cryptographically signed record. It does not replace the original supplier invoice or official customs and accounting records.
 
 ## Contributing
 
