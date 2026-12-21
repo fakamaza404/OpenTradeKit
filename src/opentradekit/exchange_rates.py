@@ -43,6 +43,9 @@ def get_exchange_rate(
 
     base = base_currency.strip().upper()
     quote = quote_currency.strip().upper()
+    for name, code in (("base_currency", base), ("quote_currency", quote)):
+        if len(code) != 3 or not code.isascii() or not code.isalpha():
+            raise ValueError(f"{name} must be a three-letter ASCII currency code")
 
     try:
         request_timeout = float(timeout)
