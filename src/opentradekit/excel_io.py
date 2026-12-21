@@ -568,10 +568,16 @@ def load_trade_document_excel(
             if all(value is None for value in values):
                 continue
             if values[0] is None:
-                # Summary rows and the explanatory footer are not line items.
-                if all(value is None for value in values) or "TOTAL" in values:
+                # The exporter places summary and explanatory rows after the
+                # contiguous line-item block. A populated description without
+                # a line number is still treated as malformed input.
+                description = values[1]
+                if description is None or str(description).strip() == "":
                     continue
-                if isinstance(values[0], str) and values[0].startswith("Prepared from supplied"):
+                if str(description).strip().upper() == "TOTAL" or str(description).startswith("Total packages"):
+                    continue
+                raise ValueError(f"Missing line number in Excel row {row_number}")
+            if isinstance(values[0], str) and values[0].startswith("Prepared from supplied"):
                     break
                 if values[1] is not None or any(value is not None for value in values[2:]):
                     raise ValueError(f"Missing line number in Excel row {row_number}")
