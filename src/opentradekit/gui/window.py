@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
+import csv
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QStandardPaths
@@ -230,6 +231,10 @@ class MainWindow(QMainWindow):
         compare_button = QPushButton("Compare suppliers")
         compare_button.clicked.connect(self._compare_suppliers)
         actions.addWidget(compare_button)
+        self.export_button = QPushButton("Export comparison CSV")
+        self.export_button.setEnabled(False)
+        self.export_button.clicked.connect(self._export_supplier_results)
+        actions.addWidget(self.export_button)
         card_layout.addLayout(actions)
 
         self.supplier_results = QTableWidget(0, 3)
@@ -311,6 +316,8 @@ class MainWindow(QMainWindow):
             return
 
         self.store.save_supplier_quotes(quotes)
+        self.last_supplier_results = results
+        self.export_button.setEnabled(True)
         self.supplier_results.setRowCount(len(results))
         for row, result in enumerate(results):
             values = (str(row + 1), result.supplier, f"{result.landed_cost.total:,.2f} {result.currency}")
@@ -353,3 +360,31 @@ class MainWindow(QMainWindow):
                 item = QTableWidgetItem(value)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.history_table.setItem(row, col, item)
+
+
+    def _export_supplier_results(self) -> None:
+        results = getattr(self, "last_supplier_results", None)
+        if not results:
+            QMessageBox.information(self, "Nothing to export", "Compare supplier quotes first.")
+            return
+        file_path, _ = QFileDialog.getSaveFileName(
+            self, "Export supplier comparison", "supplier-comparison.csv", "CSV files (*.csv)"
+        )
+        if not file_path:
+            return
+        try:
+            with open(file_path, "w", encoding="utf-8-sig", newline="") as output:
+                writer = csv.writer(output)
+                writer.writerow([
+                    "rank", "supplier", "currency", "goods_cost", "freight",
+                    "insurance", "duty", "other_fees", "landed_cost",
+                ])
+                for rank, result in enumerate(results, start=1):
+                    cost = result.landed_cost
+                    writer.writerow([
+                        rank, result.supplier, result.currency, cost.goods_cost,
+                        cost.freight, cost.insurance, cost.duty, cost.other_fees, cost.total,
+                    ])
+            QMessageBox.information(self, "Export complete", "Supplier comparison CSV was saved.")
+        except OSError as exc:
+            QMessageBox.warning(self, "Export failed", str(exc))
