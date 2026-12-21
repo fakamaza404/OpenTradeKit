@@ -217,3 +217,86 @@ def test_currency_conversion_rejects_overflowed_amounts():
             target_currency="CNY",
             exchange_rate=10,
         )
+
+
+from decimal import Decimal
+
+from opentradekit import (
+    DecimalSupplierQuote,
+    compare_suppliers_decimal,
+    compare_suppliers_in_currency_decimal,
+    convert_supplier_quote_decimal,
+)
+
+
+def test_decimal_supplier_conversion_preserves_decimal_precision():
+    quote = DecimalSupplierQuote(
+        "Supplier A", "USD", Decimal("0.10"), freight=Decimal("0.20"),
+        duty_rate=Decimal("0.05"),
+    )
+    result = convert_supplier_quote_decimal(
+        quote, target_currency="CNY", exchange_rate="7.1"
+    )
+    assert result.converted_quote.goods_cost == Decimal("0.710")
+    assert result.converted_quote.freight == Decimal("1.420")
+    assert result.converted_quote.duty_rate == Decimal("0.05")
+    assert result.exchange_rate == Decimal("7.1")
+
+
+def test_decimal_supplier_conversion_accepts_string_amounts():
+    quote = DecimalSupplierQuote("Supplier A", "USD", "0.10", freight="0.20")
+    result = convert_supplier_quote_decimal(
+        quote, target_currency="EUR", exchange_rate="0.92"
+    )
+    assert result.converted_quote.goods_cost == Decimal("0.0920")
+    assert result.converted_quote.freight == Decimal("0.1840")
+
+
+def test_decimal_supplier_conversion_rejects_non_identity_rate():
+    quote = DecimalSupplierQuote("Supplier A", "USD", Decimal("10"))
+    with pytest.raises(ValueError, match="must be 1"):
+        convert_supplier_quote_decimal(
+            quote, target_currency="USD", exchange_rate="1.01"
+        )
+
+
+def test_decimal_supplier_comparison_sorts_same_currency_quotes():
+    quotes = [
+        DecimalSupplierQuote("Supplier A", "USD", Decimal("0.30")),
+        DecimalSupplierQuote("Supplier B", "USD", Decimal("0.10")),
+    ]
+    results = compare_suppliers_decimal(quotes)
+    assert [item.supplier for item in results] == ["Supplier B", "Supplier A"]
+    assert results[0].landed_cost.total == Decimal("0.10")
+
+
+def test_decimal_mixed_currency_comparison_ranks_in_target_currency():
+    quotes = [
+        DecimalSupplierQuote("USD supplier", "USD", Decimal("0.10")),
+        DecimalSupplierQuote("EUR supplier", "EUR", Decimal("0.20")),
+    ]
+    results = compare_suppliers_in_currency_decimal(
+        quotes,
+        exchange_rates={"USD": "0.90", "EUR": "1"},
+        target_currency="EUR",
+    )
+    assert [item.supplier for item in results] == ["USD supplier", "EUR supplier"]
+    assert results[0].landed_cost.total == Decimal("0.090")
+    assert results[0].conversion.exchange_rate == Decimal("0.90")
+
+
+def test_decimal_mixed_currency_comparison_requires_each_rate():
+    with pytest.raises(ValueError, match="missing exchange rate.*EUR"):
+        compare_suppliers_in_currency_decimal(
+            [DecimalSupplierQuote("A", "EUR", Decimal("10"))],
+            exchange_rates={"USD": "0.9"},
+            target_currency="USD",
+        )
+
+
+def test_decimal_comparison_rejects_duplicate_supplier_names():
+    with pytest.raises(ValueError, match="duplicate supplier"):
+        compare_suppliers_decimal([
+            DecimalSupplierQuote("A", "USD", Decimal("10")),
+            DecimalSupplierQuote("a", "USD", Decimal("11")),
+        ])
