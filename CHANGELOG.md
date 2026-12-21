@@ -8,6 +8,7 @@ versions will be added when a release is published.
 ## [Unreleased]
 
 ### Added
+- Versioned JSON import/export for FX conversion audit records, preserving original and converted amounts plus exchange-rate provenance.
 - Versioned JSON import/export for supplier quotes using float or Decimal models, string-encoded monetary values, and strict schema validation.
 - Versioned JSON import/export for trade documents, with exact Decimal string serialization and strict schema/line-total validation.
 - End-to-end workflow tests for supplier CSV comparison, dated FX audit exports, and trade-document CSV/Excel/PDF round trips.
