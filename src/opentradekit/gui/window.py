@@ -235,26 +235,30 @@ class MainWindow(QMainWindow):
         self.seller_name = QLineEdit()
         self.seller_address = QLineEdit()
         self.seller_country = QLineEdit()
+        self.seller_tax_id = QLineEdit()
         self.buyer_name = QLineEdit()
         self.buyer_address = QLineEdit()
         self.buyer_country = QLineEdit()
+        self.buyer_tax_id = QLineEdit()
         form.addRow("Document type", self.doc_type)
         form.addRow("Document number", self.doc_number)
         form.addRow("Currency", self.doc_currency)
         form.addRow("Seller name", self.seller_name)
         form.addRow("Seller address", self.seller_address)
         form.addRow("Seller country", self.seller_country)
+        form.addRow("Seller tax ID", self.seller_tax_id)
         form.addRow("Buyer name", self.buyer_name)
         form.addRow("Buyer address", self.buyer_address)
         form.addRow("Buyer country", self.buyer_country)
+        form.addRow("Buyer tax ID", self.buyer_tax_id)
         parties_layout.addLayout(form)
         layout.addWidget(parties)
         items_card, items_layout = panel()
         items_layout.addWidget(QLabel("Goods / packages"))
-        self.doc_items = QTableWidget(1, 7)
-        self.doc_items.setHorizontalHeaderLabels(["Description", "Quantity", "Unit", "Unit price", "HS code", "Packages", "Gross kg"])
+        self.doc_items = QTableWidget(1, 9)
+        self.doc_items.setHorizontalHeaderLabels(["Description", "Quantity", "Unit", "Unit price", "HS code", "Origin", "Packages", "Net kg", "Gross kg"])
         self.doc_items.verticalHeader().setVisible(False)
-        for col, value in enumerate(["Goods", "1", "pcs", "0", "", "1", ""]):
+        for col, value in enumerate(["Goods", "1", "pcs", "0", "", "", "1", "", ""]):
             self.doc_items.setItem(0, col, QTableWidgetItem(value))
         items_layout.addWidget(self.doc_items)
         add_item = QPushButton("Add line item")
@@ -264,6 +268,7 @@ class MainWindow(QMainWindow):
         self.doc_place = QLineEdit()
         self.doc_payment = QLineEdit()
         self.doc_reference = QLineEdit()
+        self.doc_notes = QLineEdit()
         self.doc_font_path = QLineEdit()
         self.doc_font_path.setPlaceholderText("Optional .ttf font for Cyrillic and other scripts")
         font_row = QHBoxLayout()
@@ -276,6 +281,7 @@ class MainWindow(QMainWindow):
         extra.addRow("Named place", self.doc_place)
         extra.addRow("Payment terms", self.doc_payment)
         extra.addRow("Shipment reference", self.doc_reference)
+        extra.addRow("Notes", self.doc_notes)
         extra.addRow("PDF font", font_row)
         items_layout.addLayout(extra)
         export_row = QHBoxLayout()
@@ -303,7 +309,7 @@ class MainWindow(QMainWindow):
     def _add_document_item(self) -> None:
         row = self.doc_items.rowCount()
         self.doc_items.insertRow(row)
-        for col, value in enumerate(["Goods", "1", "pcs", "0", "", "1", ""]):
+        for col, value in enumerate(["Goods", "1", "pcs", "0", "", "", "1", "", ""]):
             self.doc_items.setItem(row, col, QTableWidgetItem(value))
 
     def _export_trade_document(self, file_format: str) -> None:
@@ -312,7 +318,7 @@ class MainWindow(QMainWindow):
             items = []
             for row in range(self.doc_items.rowCount()):
                 vals = []
-                for col in range(7):
+                for col in range(9):
                     item = self.doc_items.item(row, col)
                     vals.append(item.text().strip() if item else "")
                 if not vals[0] and not any(vals[1:]):
@@ -321,21 +327,24 @@ class MainWindow(QMainWindow):
                 items.append(TradeLineItem(
                     description=vals[0], quantity=vals[1], unit=vals[2],
                     unit_price=price, hs_code=vals[4] or None,
-                    packages=int(vals[5]) if vals[5] else None,
-                    gross_weight_kg=vals[6] or None,
+                    country_of_origin=vals[5] or None,
+                    packages=int(vals[6]) if vals[6] else None,
+                    net_weight_kg=vals[7] or None,
+                    gross_weight_kg=vals[8] or None,
                 ))
             document = TradeDocument(
                 document_type=document_type,
                 document_number=self.doc_number.text().strip(),
                 issue_date=date.today(),
-                seller=TradeParty(self.seller_name.text().strip(), self.seller_address.text().strip(), self.seller_country.text().strip()),
-                buyer=TradeParty(self.buyer_name.text().strip(), self.buyer_address.text().strip(), self.buyer_country.text().strip()),
+                seller=TradeParty(self.seller_name.text().strip(), self.seller_address.text().strip(), self.seller_country.text().strip(), self.seller_tax_id.text().strip() or None),
+                buyer=TradeParty(self.buyer_name.text().strip(), self.buyer_address.text().strip(), self.buyer_country.text().strip(), self.buyer_tax_id.text().strip() or None),
                 currency=self.doc_currency.text().strip().upper(),
                 items=tuple(items),
                 incoterm_code=self.doc_incoterm.text().strip() or None,
                 named_place=self.doc_place.text().strip() or None,
                 payment_terms=self.doc_payment.text().strip() or None,
                 shipment_reference=self.doc_reference.text().strip() or None,
+                notes=self.doc_notes.text().strip() or None,
             )
         except (ValueError, InvalidOperation) as exc:
             QMessageBox.warning(self, "Document data is incomplete", str(exc))
