@@ -673,13 +673,16 @@ use the same currency. Monetary calculations do not apply currency rounding.
 
 ## Desktop application (early development)
 
-The repository now includes an optional cross-platform desktop interface built
-with PySide6. It currently provides:
+The repository includes a cross-platform desktop interface built with PySide6
+for macOS and Windows. Current screens include:
 
-- An import-cost calculator using the existing Decimal calculation API.
-- Local calculation history stored in SQLite on the current computer.
-- Supplier comparison for quotes in one currency.
-- CSV and Excel supplier-quote import.
+- Import-cost calculator with local calculation history.
+- Supplier comparison with CSV/Excel quote import and CSV export.
+- Shipment shared-cost allocation by value, quantity, weight, volume, or equal share.
+- Trade-project management and project links for calculations and supplier quotes.
+- Trade-document entry for commercial invoices, proforma invoices, and packing lists.
+- Trade-document export to PDF, CSV, and JSON.
+- Incoterms 2020 reference browser covering all 11 rules, with transport filters.
 
 Install the desktop dependencies and launch the application:
 
@@ -688,16 +691,19 @@ python -m pip install -e ".[desktop,excel]"
 opentradekit-desktop
 ```
 
+The desktop extra includes PySide6 and ReportLab for PDF export; the Excel extra
+installs openpyxl. PDF documents can use a user-selected TrueType font for
+Cyrillic and other scripts. Use a font with the required glyphs and confirm
+that its licence permits embedding.
+
 The desktop database is stored in the operating system's application-data
 directory. It is local to the computer and is not synchronized to a cloud
-account. The desktop interface is still in alpha; shipment workflows, trade
-document editing, Incoterms browsing, backup/restore, and polished installers
-are planned but are not yet complete.
+account. The application remains in alpha; validate generated documents and
+all transaction details before using them commercially.
 
 GitHub Actions builds experimental application bundles for macOS Apple
 Silicon and Windows x64. These are CI artifacts, not signed/notarized public
 installers. Do not treat them as a stable production release.
-
 
 ## Contributing
 
