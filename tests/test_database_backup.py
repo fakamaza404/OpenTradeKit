@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import sqlite3
-
 import pytest
 
 from opentradekit.database import LocalStore
+from opentradekit.suppliers import DecimalSupplierQuote
 from opentradekit.suppliers import DecimalSupplierQuote
 
 
