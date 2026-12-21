@@ -22,6 +22,15 @@ class SupplierQuote:
 
 
 @dataclass(frozen=True)
+class SupplierQuoteConversion:
+    """A converted quote together with its original quote and rate provenance."""
+
+    original_quote: SupplierQuote
+    converted_quote: SupplierQuote
+    exchange_rate: ExchangeRate
+
+
+@dataclass(frozen=True)
 class SupplierComparison:
     """A supplier quote together with its calculated landed cost."""
 
@@ -83,6 +92,35 @@ def convert_supplier_quote(
         insurance=float(quote.insurance) * rate,
         duty_rate=quote.duty_rate,
         other_fees=float(quote.other_fees) * rate,
+    )
+
+
+def convert_supplier_quote_with_rate(
+    quote: SupplierQuote,
+    *,
+    exchange_rate: ExchangeRate,
+) -> SupplierQuoteConversion:
+    """Convert a quote and retain the dated exchange-rate record."""
+    if not isinstance(quote, SupplierQuote):
+        raise ValueError("quote must be a SupplierQuote")
+    if not isinstance(exchange_rate, ExchangeRate):
+        raise ValueError("exchange_rate must be an ExchangeRate")
+
+    source_currency = quote.currency.strip().upper()
+    if source_currency != exchange_rate.base_currency:
+        raise ValueError(
+            "exchange-rate base currency must match the supplier quote currency"
+        )
+
+    converted = convert_supplier_quote(
+        quote,
+        target_currency=exchange_rate.quote_currency,
+        exchange_rate=exchange_rate.rate,
+    )
+    return SupplierQuoteConversion(
+        original_quote=quote,
+        converted_quote=converted,
+        exchange_rate=exchange_rate,
     )
 
 
