@@ -142,15 +142,19 @@ def convert_supplier_quote_with_rate(
     if not isinstance(exchange_rate, ExchangeRate):
         raise ValueError("exchange_rate must be an ExchangeRate")
 
+    if not isinstance(exchange_rate.base_currency, str) or not isinstance(exchange_rate.quote_currency, str):
+        raise ValueError("exchange-rate currencies must be non-empty currency codes")
     source_currency = quote.currency.strip().upper()
-    if source_currency != exchange_rate.base_currency:
+    rate_base = exchange_rate.base_currency.strip().upper()
+    rate_target = exchange_rate.quote_currency.strip().upper()
+    if source_currency != rate_base:
         raise ValueError(
             "exchange-rate base currency must match the supplier quote currency"
         )
 
     converted = convert_supplier_quote(
         quote,
-        target_currency=exchange_rate.quote_currency,
+        target_currency=rate_target,
         exchange_rate=exchange_rate.rate,
     )
     return SupplierQuoteConversion(
