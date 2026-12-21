@@ -114,6 +114,8 @@ def load_supplier_quotes_excel(
                         if default is not None:
                             return float(default)
                         raise ValueError(f"{column} must not be empty")
+                    if isinstance(value, bool):
+                        raise ValueError(f"{column} must be a number, not a boolean")
                     result = float(value)
                     if not isfinite(result):
                         raise ValueError(f"{column} must be finite")
