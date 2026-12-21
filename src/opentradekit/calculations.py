@@ -83,7 +83,7 @@ def calculate_margin(*, cost: float, selling_price: float) -> Margin:
 
 
 # Decimal APIs are additive: existing float-based functions remain unchanged.
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException, InvalidOperation
 
 
 @dataclass(frozen=True)
@@ -131,7 +131,7 @@ def _decimal_non_negative(name: str, value: object) -> Decimal:
 
 def calculate_landed_cost_decimal(
     *,
-    goods_cost: Decimal | str | int,
+    goods_cost: Decimal | str | int | float,
     freight: Decimal | str | int = 0,
     insurance: Decimal | str | int = 0,
     duty_rate: Decimal | str | int = 0,
@@ -155,7 +155,7 @@ def calculate_landed_cost_decimal(
         duty = (goods + shipping + cover) * rate
         result = DecimalLandedCost(goods, shipping, cover, duty, fees)
         total = result.total
-    except Exception as exc:
+    except DecimalException as exc:
         raise ValueError("decimal landed-cost calculation exceeded the active decimal context") from exc
     if not duty.is_finite() or not total.is_finite():
         raise ValueError("calculated duty and total landed cost must be finite")
@@ -184,7 +184,7 @@ def calculate_margin_decimal(
             if base_cost
             else Decimal("Infinity")
         )
-    except Exception as exc:
+    except DecimalException as exc:
         raise ValueError("decimal margin calculation exceeded the active decimal context") from exc
     if not profit.is_finite() or not margin_percent.is_finite():
         raise ValueError("calculated profit and margin must be finite")
