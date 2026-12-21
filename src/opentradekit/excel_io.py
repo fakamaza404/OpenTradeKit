@@ -1,7 +1,7 @@
 """Excel import and export helpers for supplier quotes."""
 
 from pathlib import Path
-from datetime import timezone
+from datetime import date, datetime, timezone
 from typing import Iterable
 from math import isfinite
 
@@ -13,6 +13,7 @@ from .suppliers import (
     SupplierQuote,
     SupplierQuoteConversion,
     convert_supplier_quote,
+    convert_supplier_quote_with_rate,
 )
 
 
@@ -49,6 +50,8 @@ def load_supplier_quotes_excel(
     openpyxl = _openpyxl()
     workbook = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
     try:
+        if isinstance(sheet_name, bool):
+            raise ValueError("sheet_name must be a worksheet name or zero-based index")
         if isinstance(sheet_name, int):
             if sheet_name < 0 or sheet_name >= len(workbook.worksheets):
                 raise ValueError("worksheet index is out of range")
@@ -233,17 +236,19 @@ def save_normalized_supplier_comparisons_excel(
             raise ValueError("exchange-rate base currency must match the original quote")
         if converted.currency.strip().upper() != target:
             raise ValueError("exchange-rate quote currency must match the converted quote")
-        if not isinstance(rate.rate, (int, float)) or not isfinite(rate.rate) or rate.rate <= 0:
+        if isinstance(rate.rate, bool) or not isinstance(rate.rate, (int, float)) or not isfinite(rate.rate) or rate.rate <= 0:
             raise ValueError("exchange rate must be finite and positive")
         if base == target and rate.rate != 1:
             raise ValueError("identity exchange rates must equal 1")
         if not isinstance(rate.source, str) or not rate.source.strip():
             raise ValueError("exchange-rate source must not be empty")
-        if not hasattr(rate.fetched_at, "tzinfo") or rate.fetched_at.tzinfo is None:
+        if rate.rate_date is not None and not isinstance(rate.rate_date, date):
+            raise ValueError("exchange-rate rate_date must be a date or None")
+        if not isinstance(rate.fetched_at, datetime) or rate.fetched_at.tzinfo is None or rate.fetched_at.utcoffset() is None:
             raise ValueError("exchange-rate fetched_at must be timezone-aware")
-        expected = convert_supplier_quote(
-            original, target_currency=target, exchange_rate=rate.rate
-        )
+        expected = convert_supplier_quote_with_rate(
+            original, exchange_rate=rate
+        ).converted_quote
         if converted != expected:
             raise ValueError("converted quote does not match the original quote and exchange rate")
         expected_cost = calculate_landed_cost(
