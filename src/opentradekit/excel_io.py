@@ -176,3 +176,114 @@ def save_supplier_comparisons_excel(
 
     workbook.save(file_path)
     workbook.close()
+
+
+
+def save_normalized_supplier_comparisons_excel(
+    comparisons: Iterable,
+    file_path: str | Path,
+) -> None:
+    """Export common-currency comparisons with original amounts and FX audit data.
+
+    Each row includes the original supplier quote, converted monetary amounts,
+    landed-cost breakdown in the target currency, and the exchange-rate
+    observation/retrieval metadata used for the conversion.
+    """
+    openpyxl = _openpyxl()
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    from .suppliers import SupplierNormalizedComparison
+
+    items = list(comparisons)
+    if not items:
+        raise ValueError("at least one normalized supplier comparison is required")
+    if any(not isinstance(item, SupplierNormalizedComparison) for item in items):
+        raise ValueError("each item must be a SupplierNormalizedComparison")
+
+    target_currencies = {item.currency for item in items}
+    if len(target_currencies) != 1:
+        raise ValueError("all normalized comparisons must use the same target currency")
+
+    workbook = openpyxl.Workbook()
+    worksheet = workbook.active
+    worksheet.title = "Normalized comparison"
+    headers = [
+        "rank",
+        "supplier",
+        "source_currency",
+        "original_goods_cost",
+        "original_freight",
+        "original_insurance",
+        "original_duty_rate",
+        "original_other_fees",
+        "target_currency",
+        "fx_rate",
+        "fx_rate_date",
+        "fx_fetched_at_utc",
+        "fx_source",
+        "converted_goods_cost",
+        "converted_freight",
+        "converted_insurance",
+        "converted_duty",
+        "converted_other_fees",
+        "landed_cost",
+    ]
+    worksheet.append(headers)
+
+    for rank, item in enumerate(items, start=1):
+        original = item.conversion.original_quote
+        converted = item.conversion.converted_quote
+        rate = item.conversion.exchange_rate
+        cost = item.landed_cost
+        worksheet.append([
+            rank,
+            item.supplier,
+            original.currency,
+            original.goods_cost,
+            original.freight,
+            original.insurance,
+            original.duty_rate,
+            original.other_fees,
+            converted.currency,
+            rate.rate,
+            rate.rate_date.isoformat() if rate.rate_date else None,
+            rate.fetched_at.isoformat(),
+            rate.source,
+            converted.goods_cost,
+            converted.freight,
+            converted.insurance,
+            cost.duty,
+            converted.other_fees,
+            cost.total,
+        ])
+
+    for cell in worksheet[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="244062")
+    worksheet.freeze_panes = "A2"
+    worksheet.auto_filter.ref = worksheet.dimensions
+    for column_cells in worksheet.columns:
+        width = min(max(len(str(cell.value or "")) for cell in column_cells) + 2, 36)
+        worksheet.column_dimensions[
+            get_column_letter(column_cells[0].column)
+        ].width = width
+
+    notes = workbook.create_sheet("Methodology")
+    notes.append(["Field", "Meaning"])
+    notes.append(["Ranking", "Rows are ranked by landed cost, lowest first."])
+    notes.append(["FX rate", "Target-currency units for one source-currency unit."])
+    notes.append(["FX rate date", "Provider observation date; blank for identity rates."])
+    notes.append(["FX fetched at", "UTC timestamp when the rate record was retrieved."])
+    notes.append(["FX source", "Provider or identity-rate description recorded with the rate."])
+    notes.append(["Duty rate", "Percentage retained from the original quote; duty is calculated on converted goods cost."])
+    notes.append(["Landed cost", "Converted goods cost + freight + insurance + duty + other fees."])
+    notes.append(["Rounding", "Amounts are exported as calculated; OpenTradeKit does not apply currency rounding."])
+    for cell in notes[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="244062")
+    notes.freeze_panes = "A2"
+    notes.column_dimensions["A"].width = 24
+    notes.column_dimensions["B"].width = 92
+
+    workbook.save(file_path)
+    workbook.close()
