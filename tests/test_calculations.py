@@ -120,3 +120,9 @@ def test_decimal_margin_preserves_zero_cost_infinite_markup_behavior():
 def test_decimal_margin_rejects_zero_selling_price():
     with pytest.raises(ValueError, match="selling_price"):
         calculate_margin_decimal(cost="10", selling_price="0")
+
+
+@pytest.mark.parametrize("value", [True, False, 10**10000])
+def test_float_calculations_reject_boolean_and_overflow_inputs(value):
+    with pytest.raises(ValueError):
+        calculate_landed_cost(goods_cost=value)
