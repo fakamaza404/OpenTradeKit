@@ -8,6 +8,7 @@ versions will be added when a release is published.
 ## [Unreleased]
 
 ### Added
+- Versioned JSON import/export for trade documents, with exact Decimal string serialization and strict schema/line-total validation.
 - End-to-end workflow tests for supplier CSV comparison, dated FX audit exports, and trade-document CSV/Excel/PDF round trips.
 - Project roadmap with MVP milestones and explicit non-goals.
 - Command-line interface for landed-cost and margin calculations, Incoterms lookup, and CSV supplier comparison.
