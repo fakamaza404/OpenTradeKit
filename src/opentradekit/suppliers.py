@@ -587,9 +587,9 @@ def export_supplier_quotes_json(quotes: Iterable[SupplierQuote | DecimalSupplier
         })
 
     payload = {"schema_version": 1, "quote_type": quote_type, "quotes": records}
-    with open(file_path, "w", encoding="utf-8", newline="\\n") as stream:
+    with open(file_path, "w", encoding="utf-8", newline="\n") as stream:
         json.dump(payload, stream, ensure_ascii=False, indent=2, allow_nan=False)
-        stream.write("\\n")
+        stream.write("\n")
 
 
 def load_supplier_quotes_json(file_path: str) -> list[SupplierQuote] | list[DecimalSupplierQuote]:
