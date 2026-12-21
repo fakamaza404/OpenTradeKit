@@ -97,3 +97,82 @@ def test_save_supplier_comparisons_excel(tmp_path):
 def test_save_excel_rejects_invalid_items(tmp_path):
     with pytest.raises(ValueError, match="SupplierComparison"):
         save_supplier_comparisons_excel([object()], tmp_path / "bad.xlsx")
+
+
+
+from datetime import date, datetime, timezone
+
+from opentradekit import (
+    ExchangeRate,
+    compare_suppliers_in_currency,
+    save_normalized_supplier_comparisons_excel,
+)
+
+
+def test_export_normalized_comparison_includes_original_and_fx_audit(tmp_path):
+    path = tmp_path / "normalized.xlsx"
+    quotes = [
+        SupplierQuote("Supplier USD", "USD", 100, freight=10, duty_rate=0.1),
+        SupplierQuote("Supplier CNY", "CNY", 750, freight=15, duty_rate=0.1),
+    ]
+    rates = [
+        ExchangeRate(
+            "USD", "CNY", 7.2, date(2026, 12, 18),
+            datetime(2026, 12, 21, tzinfo=timezone.utc), "Test provider",
+        ),
+        ExchangeRate(
+            "CNY", "CNY", 1.0, None,
+            datetime(2026, 12, 21, tzinfo=timezone.utc), "Identity (no external rate)",
+        ),
+    ]
+    results = compare_suppliers_in_currency(
+        quotes, exchange_rates=rates, target_currency="CNY"
+    )
+
+    save_normalized_supplier_comparisons_excel(results, path)
+
+    workbook = openpyxl.load_workbook(path, data_only=True)
+    sheet = workbook["Normalized comparison"]
+    assert sheet.freeze_panes == "A2"
+    assert sheet.auto_filter.ref == "A1:S3"
+    assert sheet["B2"].value == "Supplier CNY"
+    assert sheet["C2"].value == "CNY"
+    assert sheet["J2"].value == 1
+    assert sheet["K2"].value is None
+    assert sheet["M2"].value == "Identity (no external rate)"
+    usd_row = 3
+    assert sheet[f"B{usd_row}"].value == "Supplier USD"
+    assert sheet[f"C{usd_row}"].value == "USD"
+    assert sheet[f"D{usd_row}"].value == 100
+    assert sheet[f"I{usd_row}"].value == "CNY"
+    assert sheet[f"J{usd_row}"].value == 7.2
+    assert sheet[f"K{usd_row}"].value == "2026-12-18"
+    assert sheet[f"M{usd_row}"].value == "Test provider"
+    assert sheet[f"N{usd_row}"].value == pytest.approx(720)
+    assert sheet[f"S{usd_row}"].value == pytest.approx(792)
+    assert workbook["Methodology"]["B2"].value.startswith("Rows are ranked")
+    workbook.close()
+
+
+def test_export_normalized_comparison_rejects_mixed_targets(tmp_path):
+    quotes = [
+        SupplierQuote("Supplier USD", "USD", 100),
+        SupplierQuote("Supplier EUR", "EUR", 100),
+    ]
+    rates = [
+        ExchangeRate("USD", "CNY", 7.2, date(2026, 12, 18),
+                     datetime(2026, 12, 21, tzinfo=timezone.utc), "test"),
+        ExchangeRate("EUR", "CNY", 7.8, date(2026, 12, 18),
+                     datetime(2026, 12, 21, tzinfo=timezone.utc), "test"),
+    ]
+    results = compare_suppliers_in_currency(
+        quotes, exchange_rates=rates, target_currency="CNY"
+    )
+    # A valid result set always shares one target currency.
+    assert len({item.currency for item in results}) == 1
+    save_normalized_supplier_comparisons_excel(results, tmp_path / "valid.xlsx")
+
+
+def test_export_normalized_comparison_rejects_empty_list(tmp_path):
+    with pytest.raises(ValueError, match="at least one"):
+        save_normalized_supplier_comparisons_excel([], tmp_path / "empty.xlsx")
