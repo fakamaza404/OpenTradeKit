@@ -146,9 +146,13 @@ def _validate_exchange_rate(exchange_rate: ExchangeRate) -> None:
             raise ValueError(f"{name} must be a three-letter ASCII currency code")
     if isinstance(exchange_rate.rate, bool) or not isinstance(exchange_rate.rate, (int, float)):
         raise ValueError("exchange rate must be a finite, positive number")
-    if not isfinite(exchange_rate.rate) or exchange_rate.rate <= 0:
+    try:
+        numeric_rate = float(exchange_rate.rate)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("exchange rate must be a finite, positive number") from exc
+    if not isfinite(numeric_rate) or numeric_rate <= 0:
         raise ValueError("exchange rate must be a finite, positive number")
-    if exchange_rate.base_currency.strip().upper() == exchange_rate.quote_currency.strip().upper() and exchange_rate.rate != 1:
+    if exchange_rate.base_currency.strip().upper() == exchange_rate.quote_currency.strip().upper() and numeric_rate != 1:
         raise ValueError("identity exchange rates must equal 1")
     if exchange_rate.rate_date is not None and (
         not isinstance(exchange_rate.rate_date, date)
@@ -210,6 +214,10 @@ def compare_suppliers(
         if not isinstance(quote, SupplierQuote):
             raise ValueError("each item must be a SupplierQuote")
 
+        if not isinstance(quote.supplier, str):
+            raise ValueError("supplier name must be a non-empty string")
+        if not isinstance(quote.currency, str):
+            raise ValueError("currency must be a non-empty string")
         supplier = quote.supplier.strip()
         if not supplier:
             raise ValueError("supplier name must not be empty")
