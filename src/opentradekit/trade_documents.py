@@ -1,0 +1,213 @@
+"""Structured trade document data models and CSV export."""
+
+import csv
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Iterable
+
+from .incoterms import get_incoterm
+
+
+def _decimal(name: str, value: object, *, allow_zero: bool = True) -> Decimal:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a finite decimal number")
+    try:
+        result = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a decimal number") from exc
+    if not result.is_finite() or result < 0 or (not allow_zero and result == 0):
+        qualifier = "positive" if not allow_zero else "non-negative"
+        raise ValueError(f"{name} must be finite and {qualifier}")
+    return result
+
+
+@dataclass(frozen=True)
+class TradeParty:
+    """A seller, buyer, consignee, or other party named on a trade document."""
+
+    name: str
+    address: str
+    country: str
+    tax_id: str | None = None
+
+    def __post_init__(self) -> None:
+        for field_name in ("name", "address", "country"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{field_name} must be a non-empty string")
+        if self.tax_id is not None and not isinstance(self.tax_id, str):
+            raise ValueError("tax_id must be a string or None")
+
+
+@dataclass(frozen=True)
+class TradeLineItem:
+    """One invoice or packing-list line. Monetary and weight values use Decimal."""
+
+    description: str
+    quantity: Decimal | str | int | float
+    unit: str
+    unit_price: Decimal | str | int | float = Decimal("0")
+    hs_code: str | None = None
+    country_of_origin: str | None = None
+    packages: int | None = None
+    net_weight_kg: Decimal | str | int | float | None = None
+    gross_weight_kg: Decimal | str | int | float | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.description, str) or not self.description.strip():
+            raise ValueError("line description must be a non-empty string")
+        if not isinstance(self.unit, str) or not self.unit.strip():
+            raise ValueError("line unit must be a non-empty string")
+        quantity = _decimal("quantity", self.quantity, allow_zero=False)
+        price = _decimal("unit_price", self.unit_price)
+        object.__setattr__(self, "quantity", quantity)
+        object.__setattr__(self, "unit_price", price)
+        for field_name in ("hs_code", "country_of_origin"):
+            value = getattr(self, field_name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"{field_name} must be a non-empty string or None")
+        if self.packages is not None and (
+            isinstance(self.packages, bool) or not isinstance(self.packages, int)
+            or self.packages < 0
+        ):
+            raise ValueError("packages must be a non-negative integer or None")
+        for field_name in ("net_weight_kg", "gross_weight_kg"):
+            value = getattr(self, field_name)
+            if value is not None:
+                object.__setattr__(self, field_name, _decimal(field_name, value))
+        if (self.net_weight_kg is not None and self.gross_weight_kg is not None
+                and self.net_weight_kg > self.gross_weight_kg):
+            raise ValueError("net_weight_kg cannot exceed gross_weight_kg")
+
+    @property
+    def line_total(self) -> Decimal:
+        return self.quantity * self.unit_price
+
+
+@dataclass(frozen=True)
+class TradeDocument:
+    """Common data record used to prepare an invoice or packing list.
+
+    This is structured source data, not a legally complete document template.
+    """
+
+    document_type: str
+    document_number: str
+    issue_date: date
+    seller: TradeParty
+    buyer: TradeParty
+    currency: str
+    items: tuple[TradeLineItem, ...]
+    incoterm_code: str | None = None
+    named_place: str | None = None
+    payment_terms: str | None = None
+    shipment_reference: str | None = None
+    notes: str | None = None
+
+    def __post_init__(self) -> None:
+        allowed = {"commercial_invoice", "proforma_invoice", "packing_list"}
+        if self.document_type not in allowed:
+            raise ValueError(f"document_type must be one of: {', '.join(sorted(allowed))}")
+        if not isinstance(self.document_number, str) or not self.document_number.strip():
+            raise ValueError("document_number must be a non-empty string")
+        if not isinstance(self.issue_date, date):
+            raise ValueError("issue_date must be a date")
+        if not isinstance(self.seller, TradeParty) or not isinstance(self.buyer, TradeParty):
+            raise ValueError("seller and buyer must be TradeParty records")
+        if not isinstance(self.items, tuple) or not self.items:
+            raise ValueError("items must be a non-empty tuple of TradeLineItem records")
+        if any(not isinstance(item, TradeLineItem) for item in self.items):
+            raise ValueError("every item must be a TradeLineItem")
+        if not isinstance(self.currency, str) or len(self.currency.strip()) != 3 or not self.currency.strip().isascii() or not self.currency.strip().isalpha():
+            raise ValueError("currency must be a three-letter ASCII code")
+        object.__setattr__(self, "currency", self.currency.strip().upper())
+        if self.incoterm_code is not None:
+            rule = get_incoterm(self.incoterm_code)
+            object.__setattr__(self, "incoterm_code", rule.code)
+            if not isinstance(self.named_place, str) or not self.named_place.strip():
+                raise ValueError("named_place is required when an Incoterm is specified")
+        for field_name in ("payment_terms", "shipment_reference", "notes"):
+            value = getattr(self, field_name)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"{field_name} must be a string or None")
+        if self.document_type == "packing_list" and any(item.unit_price != 0 for item in self.items):
+            raise ValueError("packing_list items must not contain unit prices")
+
+    @property
+    def total_quantity(self) -> Decimal:
+        return sum((item.quantity for item in self.items), Decimal("0"))
+
+    @property
+    def total_amount(self) -> Decimal:
+        if self.document_type == "packing_list":
+            raise ValueError("packing lists do not have an invoice total")
+        return sum((item.line_total for item in self.items), Decimal("0"))
+
+    @property
+    def total_packages(self) -> int | None:
+        if any(item.packages is None for item in self.items):
+            return None
+        return sum(item.packages or 0 for item in self.items)
+
+    @property
+    def total_net_weight_kg(self) -> Decimal | None:
+        if any(item.net_weight_kg is None for item in self.items):
+            return None
+        return sum((item.net_weight_kg for item in self.items), Decimal("0"))
+
+    @property
+    def total_gross_weight_kg(self) -> Decimal | None:
+        if any(item.gross_weight_kg is None for item in self.items):
+            return None
+        return sum((item.gross_weight_kg for item in self.items), Decimal("0"))
+
+
+def export_trade_document_csv(document: TradeDocument, file_path: str | Path) -> None:
+    """Export a trade document's header and line data as a flat UTF-8 CSV."""
+    if not isinstance(document, TradeDocument):
+        raise ValueError("document must be a TradeDocument")
+    fields = [
+        "document_type", "document_number", "issue_date", "seller_name",
+        "seller_address", "seller_country", "seller_tax_id", "buyer_name",
+        "buyer_address", "buyer_country", "buyer_tax_id", "currency",
+        "incoterm_code", "named_place", "payment_terms", "shipment_reference",
+        "notes", "line_number", "description", "quantity", "unit",
+        "unit_price", "line_total", "hs_code", "country_of_origin", "packages",
+        "net_weight_kg", "gross_weight_kg",
+    ]
+    with open(file_path, "w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        for index, item in enumerate(document.items, start=1):
+            writer.writerow({
+                "document_type": document.document_type,
+                "document_number": document.document_number,
+                "issue_date": document.issue_date.isoformat(),
+                "seller_name": document.seller.name,
+                "seller_address": document.seller.address,
+                "seller_country": document.seller.country,
+                "seller_tax_id": document.seller.tax_id or "",
+                "buyer_name": document.buyer.name,
+                "buyer_address": document.buyer.address,
+                "buyer_country": document.buyer.country,
+                "buyer_tax_id": document.buyer.tax_id or "",
+                "currency": document.currency,
+                "incoterm_code": document.incoterm_code or "",
+                "named_place": document.named_place or "",
+                "payment_terms": document.payment_terms or "",
+                "shipment_reference": document.shipment_reference or "",
+                "notes": document.notes or "",
+                "line_number": index,
+                "description": item.description,
+                "quantity": str(item.quantity),
+                "unit": item.unit,
+                "unit_price": str(item.unit_price),
+                "line_total": str(item.line_total),
+                "hs_code": item.hs_code or "",
+                "country_of_origin": item.country_of_origin or "",
+                "packages": "" if item.packages is None else item.packages,
+                "net_weight_kg": "" if item.net_weight_kg is None else str(item.net_weight_kg),
+                "gross_weight_kg": "" if item.gross_weight_kg is None else str(item.gross_weight_kg),
+            })
