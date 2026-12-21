@@ -6,7 +6,12 @@ from pathlib import Path
 from typing import Iterable
 
 from .exchange_rates import ExchangeRate
-from .suppliers import (\n    SupplierComparison,\n    SupplierQuote,\n    SupplierQuoteConversion,\n    convert_supplier_quote_with_rate,\n)
+from .suppliers import (
+    SupplierComparison,
+    SupplierQuote,
+    SupplierQuoteConversion,
+    convert_supplier_quote_with_rate,
+)
 
 
 REQUIRED_COLUMNS = {"supplier", "currency", "goods_cost"}
