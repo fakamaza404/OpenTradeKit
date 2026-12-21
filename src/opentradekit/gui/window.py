@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
-from datetime import date
+from datetime import date, datetime
 import csv
 import sqlite3
 from pathlib import Path
@@ -536,14 +536,25 @@ class MainWindow(QMainWindow):
         )
         if answer != QMessageBox.StandardButton.Yes:
             return
+        safety_backup = self.store.database_path.with_name(
+            f"opentradekit-before-restore-{datetime.now().strftime('%Y%m%d-%H%M%S')}.sqlite3"
+        )
         try:
+            self.store.backup_to(safety_backup)
             self.store.restore_from(file_path)
         except (OSError, ValueError, sqlite3.Error) as exc:
-            QMessageBox.warning(self, "Restore failed", str(exc))
+            QMessageBox.warning(
+                self, "Restore failed",
+                f"{exc}\\n\\nThe current database was not intentionally discarded. "
+                f"Safety backup: {safety_backup if safety_backup.exists() else 'not created'}",
+            )
             return
         self._refresh_projects()
         self._refresh_history()
-        QMessageBox.information(self, "Restore complete", "The local database has been restored.")
+        QMessageBox.information(
+            self, "Restore complete",
+            f"The local database has been restored.\\nA backup of the previous database was saved to:\\n{safety_backup}",
+        )
 
     def _refresh_project_selectors(self) -> None:
         for selector_name in ("cost_project", "supplier_project"):
