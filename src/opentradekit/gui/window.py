@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 
 from opentradekit import (
     DecimalSupplierQuote, calculate_landed_cost_decimal, compare_suppliers_decimal,
-    load_supplier_quotes_csv, load_supplier_quotes_excel,
+    get_incoterm, list_incoterms, load_supplier_quotes_csv, load_supplier_quotes_excel,
 )
 from opentradekit.database import LocalStore
 from opentradekit.shipment import ShipmentCharge, ShipmentLine, allocate_shipment_charges
@@ -107,9 +107,7 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self._supplier_page())
         self.pages.addWidget(self._shipment_page())
         self.pages.addWidget(self._trade_documents_page())
-        self.pages.addWidget(self._placeholder_page(
-            "Incoterms 2020", "Browse the 11 Incoterms rules and their responsibilities."
-        ))
+        self.pages.addWidget(self._incoterms_page())
         self.pages.addWidget(self._settings_page())
         root_layout.addWidget(self.pages, 1)
         self.setCentralWidget(root)
@@ -340,6 +338,89 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Export complete", "Trade document data was exported.")
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Export failed", str(exc))
+
+    def _incoterms_page(self) -> QWidget:
+        page, layout = self._page_shell(
+            "Incoterms 2020",
+            "Compare delivery responsibilities, cost allocation and transfer of risk. Use a named place or port in the sales contract.",
+        )
+        card, card_layout = panel()
+        filters = QHBoxLayout()
+        self.incoterm_filter = QComboBox()
+        self.incoterm_filter.addItem("All 11 rules", "all")
+        self.incoterm_filter.addItem("Any mode of transport (7)", "any")
+        self.incoterm_filter.addItem("Sea and inland waterway (4)", "sea")
+        self.incoterm_filter.currentIndexChanged.connect(self._refresh_incoterms)
+        filters.addWidget(QLabel("Transport:"))
+        filters.addWidget(self.incoterm_filter)
+        filters.addStretch()
+        card_layout.addLayout(filters)
+
+        self.incoterm_list = QListWidget()
+        self.incoterm_list.setMaximumHeight(190)
+        self.incoterm_list.currentRowChanged.connect(self._show_incoterm_details)
+        card_layout.addWidget(self.incoterm_list)
+
+        self.incoterm_detail_title = QLabel("Select an Incoterms rule")
+        self.incoterm_detail_title.setStyleSheet("font-size: 18px; font-weight: 700;")
+        card_layout.addWidget(self.incoterm_detail_title)
+        self.incoterm_detail = QLabel("The rule summary will appear here.")
+        self.incoterm_detail.setWordWrap(True)
+        self.incoterm_detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        card_layout.addWidget(self.incoterm_detail)
+        layout.addWidget(card)
+
+        note = QLabel(
+            "Reference only: this is a simplified operational summary, not the official ICC text or legal advice. "
+            "The selected rule must include an exact named place or port. Incoterms do not determine ownership or payment terms."
+        )
+        note.setWordWrap(True)
+        note.setStyleSheet("color: #64748b;")
+        layout.addWidget(note)
+        layout.addStretch()
+        self._refresh_incoterms()
+        return page
+
+    def _refresh_incoterms(self, *_args) -> None:
+        if not hasattr(self, "incoterm_list"):
+            return
+        selected_code = None
+        current = self.incoterm_list.currentItem()
+        if current is not None:
+            selected_code = current.data(Qt.ItemDataRole.UserRole)
+        mode = self.incoterm_filter.currentData()
+        rules = list_incoterms() if mode == "all" else list_incoterms(transport=mode)
+        self.incoterm_list.clear()
+        selected_row = 0
+        for row, rule in enumerate(rules):
+            item = self.incoterm_list.addItem(f"{rule.code} — {rule.name}")
+            del item
+            self.incoterm_list.item(row).setData(Qt.ItemDataRole.UserRole, rule.code)
+            if rule.code == selected_code:
+                selected_row = row
+        if rules:
+            self.incoterm_list.setCurrentRow(selected_row)
+        else:
+            self.incoterm_detail_title.setText("No rules")
+            self.incoterm_detail.clear()
+
+    def _show_incoterm_details(self, row: int) -> None:
+        if row < 0 or self.incoterm_list.item(row) is None:
+            return
+        code = self.incoterm_list.item(row).data(Qt.ItemDataRole.UserRole)
+        rule = get_incoterm(code)
+        insurance = "Yes" if rule.seller_must_arrange_insurance else "No"
+        self.incoterm_detail_title.setText(f"{rule.code} — {rule.name}")
+        self.incoterm_detail.setText(
+            f"Transport: {', '.join(rule.transport_modes)}\\n\\n"
+            f"Delivery: {rule.delivery_point}\\n\\n"
+            f"Transfer of risk: {rule.risk_transfer}\\n\\n"
+            f"Main carriage paid by: {rule.main_carriage_payer}\\n"
+            f"Export clearance: {rule.export_clearance}\\n"
+            f"Import clearance: {rule.import_clearance}\\n"
+            f"Seller must arrange insurance: {insurance}\\n"
+            f"Unloading at destination: {rule.unloading_at_destination}"
+        )
 
     def _fill_project_selector(self, selector: QComboBox) -> None:
         selector.clear()
