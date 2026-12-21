@@ -281,3 +281,64 @@ def test_excel_import_rejects_boolean_amounts(tmp_path):
 
     with pytest.raises(ValueError, match="boolean"):
         load_supplier_quotes_excel(path)
+
+from datetime import date
+
+from opentradekit import (
+    TradeDocument,
+    TradeLineItem,
+    TradeParty,
+    save_trade_document_excel,
+)
+
+
+def _sample_document(document_type="commercial_invoice"):
+    seller = TradeParty("Exporter Ltd", "1 Export Road", "China")
+    buyer = TradeParty("Importer LLC", "2 Import Street", "Turkmenistan")
+    item = TradeLineItem(
+        "Industrial pump", 2, "pcs",
+        125.5 if document_type != "packing_list" else 0,
+        packages=2, net_weight_kg=18, gross_weight_kg=20,
+        hs_code="841370", country_of_origin="China",
+    )
+    return TradeDocument(
+        document_type, "DOC-2026-01", date(2026, 12, 21),
+        seller, buyer, "USD", (item,),
+        incoterm_code="CIP", named_place="Ashgabat, Turkmenistan",
+    )
+
+
+def test_trade_document_excel_invoice_layout_and_formula(tmp_path):
+    path = tmp_path / "invoice.xlsx"
+    save_trade_document_excel(_sample_document(), path)
+    workbook = openpyxl.load_workbook(path, data_only=False)
+    sheet = workbook["Commercial Invoice"]
+    assert sheet["A1"].value == "COMMERCIAL INVOICE"
+    assert sheet["A3"].value == "Document number"
+    assert sheet["B3"].value == "DOC-2026-01"
+    assert sheet["A13"].value == "No."
+    assert sheet["B14"].value == "Industrial pump"
+    assert sheet["F14"].value == 251
+    assert sheet["F16"].value == "=SUM(F14:F14)"
+    assert sheet.freeze_panes == "A14"
+    assert sheet.page_setup.orientation == "landscape"
+    workbook.close()
+
+
+def test_trade_document_excel_packing_list_has_weights_and_no_price(tmp_path):
+    path = tmp_path / "packing.xlsx"
+    save_trade_document_excel(_sample_document("packing_list"), path)
+    workbook = openpyxl.load_workbook(path, data_only=False)
+    sheet = workbook["Packing List"]
+    assert sheet["A1"].value == "PACKING LIST"
+    assert sheet["E13"].value == "Packages"
+    assert sheet["F14"].value == 18
+    assert sheet["G14"].value == 20
+    assert sheet["F16"].value == "=SUM(F14:F14)"
+    assert "Unit price" not in [cell.value for cell in sheet[13]]
+    workbook.close()
+
+
+def test_trade_document_excel_rejects_non_document(tmp_path):
+    with pytest.raises(ValueError, match="TradeDocument"):
+        save_trade_document_excel(object(), tmp_path / "invalid.xlsx")
