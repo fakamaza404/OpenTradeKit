@@ -374,7 +374,7 @@ def save_trade_document_excel(document, file_path: str | Path) -> None:
     light_blue = "D9EAF7"
     thin_gray = Side(style="thin", color="B7C9D6")
 
-    sheet.merge_cells("A1:H1")
+    sheet.merge_cells("A1:K1")
     sheet["A1"] = titles[document.document_type].upper()
     sheet["A1"].font = Font(size=16, bold=True, color="FFFFFF")
     sheet["A1"].fill = PatternFill("solid", fgColor=navy)
@@ -406,7 +406,8 @@ def save_trade_document_excel(document, file_path: str | Path) -> None:
         headers = ["No.", "Description", "Quantity", "Unit", "Packages",
                    "Net weight (kg)", "Gross weight (kg)", "HS code", "Country of origin"]
     else:
-        headers = ["No.", "Description", "Quantity", "Unit", "Unit price",
+        headers = ["No.", "Description", "Quantity", "Unit", "Packages",
+                   "Net weight (kg)", "Gross weight (kg)", "Unit price",
                    "Line total", "HS code", "Country of origin"]
     for col, header in enumerate(headers, start=1):
         cell = sheet.cell(header_row, col, header)
@@ -426,6 +427,9 @@ def save_trade_document_excel(document, file_path: str | Path) -> None:
                       item.hs_code, item.country_of_origin]
         else:
             values = [index, item.description, float(item.quantity), item.unit,
+                      item.packages,
+                      float(item.net_weight_kg) if item.net_weight_kg is not None else None,
+                      float(item.gross_weight_kg) if item.gross_weight_kg is not None else None,
                       float(item.unit_price), float(item.line_total), item.hs_code,
                       item.country_of_origin]
         for col, value in enumerate(values, start=1):
@@ -447,14 +451,14 @@ def save_trade_document_excel(document, file_path: str | Path) -> None:
         sheet.cell(total_row + 2, 2, "Total packages / weights are shown only when line data is provided.")
     else:
         sheet.cell(total_row, 5, "TOTAL").font = Font(bold=True)
-        total = sheet.cell(total_row, 6, f"=SUM(F{first_data_row}:F{last_data_row})")
+        total = sheet.cell(total_row, 9, f"=SUM(I{first_data_row}:I{last_data_row})")
         total.font = Font(bold=True)
         total.number_format = '#,##0.00'
-        sheet.cell(total_row + 1, 5, "Currency")
-        sheet.cell(total_row + 1, 6, document.currency)
+        sheet.cell(total_row + 1, 8, "Currency")
+        sheet.cell(total_row + 1, 9, document.currency)
 
     footer_row = total_row + (4 if document.document_type == "packing_list" else 3)
-    sheet.merge_cells(start_row=footer_row, start_column=1, end_row=footer_row, end_column=9)
+    sheet.merge_cells(start_row=footer_row, start_column=1, end_row=footer_row, end_column=11)
     sheet.cell(footer_row, 1, "Prepared from supplied transaction data. Verify all details and applicable documentary requirements before use.")
     sheet.cell(footer_row, 1).font = Font(italic=True, color="666666", size=9)
     sheet.cell(footer_row, 1).alignment = Alignment(wrap_text=True)
@@ -465,7 +469,7 @@ def save_trade_document_excel(document, file_path: str | Path) -> None:
     sheet.page_setup.fitToHeight = 0
     sheet.sheet_properties.pageSetUpPr.fitToPage = True
 
-    widths = [8, 32, 14, 13, 16, 17, 17, 18, 22]
+    widths = [8, 32, 14, 13, 12, 16, 17, 16, 17, 18, 22]
     for index, width in enumerate(widths, start=1):
         sheet.column_dimensions[get_column_letter(index)].width = width
     sheet.sheet_properties.pageSetUpPr.autoPageBreaks = False
@@ -555,7 +559,8 @@ def load_trade_document_excel(
             ["No.", "Description", "Quantity", "Unit", "Packages",
              "Net weight (kg)", "Gross weight (kg)", "HS code", "Country of origin"]
             if document_type == "packing_list"
-            else ["No.", "Description", "Quantity", "Unit", "Unit price",
+            else ["No.", "Description", "Quantity", "Unit", "Packages",
+                  "Net weight (kg)", "Gross weight (kg)", "Unit price",
                   "Line total", "HS code", "Country of origin"]
         )
         actual_headers = [sheet.cell(header_row, col).value for col in range(1, len(expected_headers) + 1)]
@@ -618,11 +623,18 @@ def load_trade_document_excel(
                         description=required_text(f"B{row_number}", "description"),
                         quantity=numeric(values[2], "quantity"),
                         unit=required_text(f"D{row_number}", "unit"),
-                        unit_price=numeric(values[4], "unit price"),
-                        hs_code=str(values[6]).strip() if values[6] is not None else None,
-                        country_of_origin=str(values[7]).strip() if values[7] is not None else None,
+                        packages=(
+                            None if values[4] is None else
+                            int(values[4]) if isinstance(values[4], int) and not isinstance(values[4], bool)
+                            else (_ for _ in ()).throw(ValueError("packages must be an integer"))
+                        ),
+                        net_weight_kg=numeric(values[5], "net weight") if values[5] is not None else None,
+                        gross_weight_kg=numeric(values[6], "gross weight") if values[6] is not None else None,
+                        unit_price=numeric(values[7], "unit price"),
+                        hs_code=str(values[9]).strip() if values[9] is not None else None,
+                        country_of_origin=str(values[10]).strip() if values[10] is not None else None,
                     )
-                    exported_total = numeric(values[5], "line total")
+                    exported_total = numeric(values[8], "line total")
                     if exported_total != item.line_total:
                         raise ValueError("line total does not match quantity multiplied by unit price")
                 items.append(item)
