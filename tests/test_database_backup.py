@@ -5,6 +5,7 @@ import sqlite3
 import pytest
 
 from opentradekit.database import LocalStore
+from opentradekit.suppliers import DecimalSupplierQuote
 
 
 def test_backup_and_restore_round_trip(tmp_path):
@@ -15,6 +16,10 @@ def test_backup_and_restore_round_trip(tmp_path):
         currency="USD",
         inputs={"goods_cost": "1000"},
         total="1050",
+        project_id=project_id,
+    )
+    store.save_supplier_quotes(
+        [DecimalSupplierQuote("Supplier A", "USD", "1000", freight="50")],
         project_id=project_id,
     )
 
@@ -30,6 +35,10 @@ def test_backup_and_restore_round_trip(tmp_path):
     assert len(calculations) == 1
     assert calculations[0]["total"] == "1050"
     assert calculations[0]["project_id"] == project_id
+    quotes = store.list_supplier_quotes()
+    assert len(quotes) == 1
+    assert quotes[0]["supplier"] == "Supplier A"
+    assert quotes[0]["project_id"] == project_id
 
 
 def test_restore_rejects_invalid_file_without_changing_database(tmp_path):
