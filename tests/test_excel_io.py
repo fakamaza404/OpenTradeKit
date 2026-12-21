@@ -270,3 +270,14 @@ def test_normalized_excel_export_rejects_boolean_exchange_rate(tmp_path):
         save_normalized_supplier_comparisons_excel(
             [malformed_result], tmp_path / "invalid_rate.xlsx"
         )
+
+
+def test_excel_import_rejects_boolean_amounts(tmp_path):
+    path = tmp_path / "boolean_amount.xlsx"
+    workbook = openpyxl.Workbook()
+    workbook.active.append(["supplier", "currency", "goods_cost"])
+    workbook.active.append(["Supplier A", "USD", True])
+    workbook.save(path)
+
+    with pytest.raises(ValueError, match="boolean"):
+        load_supplier_quotes_excel(path)
