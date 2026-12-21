@@ -66,7 +66,7 @@ def test_same_currency_returns_one_without_network(monkeypatch):
     result = get_exchange_rate("usd", "USD")
 
     assert result.rate == 1
-    assert result.rate_date == datetime.now(timezone.utc).date()
+    assert result.rate_date is None
     assert result.source == "Identity (no external rate)"
 
 
