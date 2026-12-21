@@ -1,6 +1,9 @@
 
 name: Tests
 
+permissions:
+  contents: read
+
 on:
   push:
   pull_request:
@@ -55,3 +58,15 @@ jobs:
           cd /tmp
           python -c "from decimal import Decimal; from opentradekit import DecimalSupplierQuote, calculate_landed_cost, compare_suppliers_decimal; q = DecimalSupplierQuote('Example', 'USD', '10.25'); assert compare_suppliers_decimal([q])[0].landed_cost.total == Decimal('10.25'); assert calculate_landed_cost(goods_cost=10).total == 10"
           python -c "from importlib.resources import files; assert files('opentradekit').joinpath('py.typed').is_file()"
+          python - <<'PY'
+          import importlib.util
+          from opentradekit import load_supplier_quotes_excel
+
+          if importlib.util.find_spec("openpyxl") is None:
+              try:
+                  load_supplier_quotes_excel("not-opened.xlsx")
+              except ImportError as exc:
+                  assert "opentradekit[excel]" in str(exc)
+              else:
+                  raise AssertionError("Excel import should explain its optional dependency")
+          PY
