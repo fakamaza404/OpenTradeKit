@@ -346,3 +346,129 @@ def save_normalized_supplier_comparisons_excel(
 
     workbook.save(file_path)
     workbook.close()
+
+
+
+def save_trade_document_excel(document, file_path: str | Path) -> None:
+    """Export a TradeDocument as a formatted, printable Excel workbook."""
+    from .trade_documents import TradeDocument
+
+    if not isinstance(document, TradeDocument):
+        raise ValueError("document must be a TradeDocument")
+
+    openpyxl = _openpyxl()
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    titles = {
+        "commercial_invoice": "Commercial Invoice",
+        "proforma_invoice": "Proforma Invoice",
+        "packing_list": "Packing List",
+    }
+    sheet.title = titles[document.document_type][:31]
+    sheet.sheet_view.showGridLines = False
+
+    navy = "244062"
+    light_blue = "D9EAF7"
+    thin_gray = Side(style="thin", color="B7C9D6")
+
+    sheet.merge_cells("A1:H1")
+    sheet["A1"] = titles[document.document_type].upper()
+    sheet["A1"].font = Font(size=16, bold=True, color="FFFFFF")
+    sheet["A1"].fill = PatternFill("solid", fgColor=navy)
+    sheet["A1"].alignment = Alignment(horizontal="center")
+    sheet.row_dimensions[1].height = 30
+
+    metadata = [
+        ("Document number", document.document_number, "Issue date", document.issue_date.isoformat()),
+        ("Seller", document.seller.name, "Buyer", document.buyer.name),
+        ("Seller address", document.seller.address, "Buyer address", document.buyer.address),
+        ("Seller country", document.seller.country, "Buyer country", document.buyer.country),
+        ("Seller tax ID", document.seller.tax_id or "", "Buyer tax ID", document.buyer.tax_id or ""),
+        ("Currency", document.currency, "Shipment reference", document.shipment_reference or ""),
+        ("Incoterm", document.incoterm_code or "", "Named place", document.named_place or ""),
+        ("Payment terms", document.payment_terms or "", "Notes", document.notes or ""),
+    ]
+    for row_num, values in enumerate(metadata, start=3):
+        for col_num, value in zip((1, 2, 5, 6), values):
+            cell = sheet.cell(row_num, col_num, value)
+            if col_num in (1, 5):
+                cell.font = Font(bold=True, color=navy)
+                cell.fill = PatternFill("solid", fgColor=light_blue)
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+        sheet.merge_cells(start_row=row_num, start_column=2, end_row=row_num, end_column=4)
+        sheet.merge_cells(start_row=row_num, start_column=6, end_row=row_num, end_column=8)
+
+    header_row = 13
+    if document.document_type == "packing_list":
+        headers = ["No.", "Description", "Quantity", "Unit", "Packages",
+                   "Net weight (kg)", "Gross weight (kg)", "HS code", "Country of origin"]
+    else:
+        headers = ["No.", "Description", "Quantity", "Unit", "Unit price",
+                   "Line total", "HS code", "Country of origin"]
+    for col, header in enumerate(headers, start=1):
+        cell = sheet.cell(header_row, col, header)
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor=navy)
+        cell.alignment = Alignment(wrap_text=True, vertical="center")
+        cell.border = Border(bottom=thin_gray)
+    sheet.row_dimensions[header_row].height = 30
+
+    first_data_row = header_row + 1
+    for index, item in enumerate(document.items, start=1):
+        row = first_data_row + index - 1
+        if document.document_type == "packing_list":
+            values = [index, item.description, float(item.quantity), item.unit,
+                      item.packages, float(item.net_weight_kg) if item.net_weight_kg is not None else None,
+                      float(item.gross_weight_kg) if item.gross_weight_kg is not None else None,
+                      item.hs_code, item.country_of_origin]
+        else:
+            values = [index, item.description, float(item.quantity), item.unit,
+                      float(item.unit_price), float(item.line_total), item.hs_code,
+                      item.country_of_origin]
+        for col, value in enumerate(values, start=1):
+            cell = sheet.cell(row, col, value)
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            cell.border = Border(bottom=thin_gray)
+            if col in (3, 5, 6, 7) and isinstance(value, (int, float)):
+                cell.number_format = '#,##0.00'
+
+    last_data_row = first_data_row + len(document.items) - 1
+    total_row = last_data_row + 2
+    if document.document_type == "packing_list":
+        sheet.cell(total_row, 2, "TOTAL").font = Font(bold=True)
+        for col in (3, 5, 6, 7):
+            letter = get_column_letter(col)
+            cell = sheet.cell(total_row, col, f"=SUM({letter}{first_data_row}:{letter}{last_data_row})")
+            cell.font = Font(bold=True)
+            cell.number_format = '#,##0.00'
+        sheet.cell(total_row + 2, 2, "Total packages / weights are shown only when line data is provided.")
+    else:
+        sheet.cell(total_row, 5, "TOTAL").font = Font(bold=True)
+        total = sheet.cell(total_row, 6, f"=SUM(F{first_data_row}:F{last_data_row})")
+        total.font = Font(bold=True)
+        total.number_format = '#,##0.00'
+        sheet.cell(total_row + 1, 5, "Currency")
+        sheet.cell(total_row + 1, 6, document.currency)
+
+    footer_row = total_row + (4 if document.document_type == "packing_list" else 3)
+    sheet.merge_cells(start_row=footer_row, start_column=1, end_row=footer_row, end_column=9)
+    sheet.cell(footer_row, 1, "Prepared from supplied transaction data. Verify all details and applicable documentary requirements before use.")
+    sheet.cell(footer_row, 1).font = Font(italic=True, color="666666", size=9)
+    sheet.cell(footer_row, 1).alignment = Alignment(wrap_text=True)
+    sheet.freeze_panes = f"A{first_data_row}"
+    sheet.print_title_rows = f"1:{header_row}"
+    sheet.page_setup.orientation = "landscape"
+    sheet.page_setup.fitToWidth = 1
+    sheet.page_setup.fitToHeight = 0
+    sheet.sheet_properties.pageSetUpPr.fitToPage = True
+
+    widths = [8, 32, 14, 13, 16, 17, 17, 18, 22]
+    for index, width in enumerate(widths, start=1):
+        sheet.column_dimensions[get_column_letter(index)].width = width
+    sheet.sheet_properties.pageSetUpPr.autoPageBreaks = False
+
+    workbook.save(file_path)
+    workbook.close()
