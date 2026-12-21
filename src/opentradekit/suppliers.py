@@ -286,3 +286,204 @@ def compare_suppliers_in_currency(
         )
 
     return sorted(results, key=lambda item: item.landed_cost.total)
+
+
+# Decimal supplier APIs are additive; the existing float models stay stable.
+from decimal import Decimal, DecimalException, InvalidOperation
+
+from .calculations import DecimalLandedCost, calculate_landed_cost_decimal
+
+
+@dataclass(frozen=True)
+class DecimalSupplierQuote:
+    """Supplier quote whose monetary fields use exact decimal values."""
+
+    supplier: str
+    currency: str
+    goods_cost: Decimal
+    freight: Decimal = Decimal("0")
+    insurance: Decimal = Decimal("0")
+    duty_rate: Decimal = Decimal("0")
+    other_fees: Decimal = Decimal("0")
+
+
+@dataclass(frozen=True)
+class DecimalSupplierQuoteConversion:
+    """Decimal conversion with the original quote and applied rate retained."""
+
+    original_quote: DecimalSupplierQuote
+    converted_quote: DecimalSupplierQuote
+    exchange_rate: Decimal
+
+
+@dataclass(frozen=True)
+class DecimalSupplierComparison:
+    """Supplier comparison ranked by Decimal landed cost."""
+
+    supplier: str
+    currency: str
+    landed_cost: DecimalLandedCost
+    conversion: DecimalSupplierQuoteConversion | None = None
+
+
+def _as_decimal(name: str, value: object) -> Decimal:
+    try:
+        result = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a decimal number") from exc
+    if not result.is_finite():
+        raise ValueError(f"{name} must be finite")
+    return result
+
+
+def _validate_decimal_quote(quote: DecimalSupplierQuote) -> None:
+    if not isinstance(quote, DecimalSupplierQuote):
+        raise ValueError("each item must be a DecimalSupplierQuote")
+    if not isinstance(quote.supplier, str) or not quote.supplier.strip():
+        raise ValueError("supplier name must not be empty")
+    if not isinstance(quote.currency, str):
+        raise ValueError("currency must be a three-letter ASCII currency code")
+    currency = quote.currency.strip().upper()
+    if len(currency) != 3 or not currency.isascii() or not currency.isalpha():
+        raise ValueError("currency must be a three-letter ASCII currency code")
+    # Centralized validation of all monetary inputs and duty-rate semantics.
+    calculate_landed_cost_decimal(
+        goods_cost=quote.goods_cost,
+        freight=quote.freight,
+        insurance=quote.insurance,
+        duty_rate=quote.duty_rate,
+        other_fees=quote.other_fees,
+    )
+
+
+def convert_supplier_quote_decimal(
+    quote: DecimalSupplierQuote,
+    *,
+    target_currency: str,
+    exchange_rate: Decimal | str | int | float,
+) -> DecimalSupplierQuoteConversion:
+    """Convert every monetary quote component using Decimal arithmetic.
+
+    The rate is target-currency units per one source-currency unit. No
+    currency rounding is applied. Pass the rate as a string or Decimal for
+    exact input; float inputs are converted through their string form.
+    """
+    _validate_decimal_quote(quote)
+    if not isinstance(target_currency, str):
+        raise ValueError("target_currency must be a three-letter ASCII currency code")
+    target = target_currency.strip().upper()
+    if len(target) != 3 or not target.isascii() or not target.isalpha():
+        raise ValueError("target_currency must be a three-letter ASCII currency code")
+    rate = _as_decimal("exchange_rate", exchange_rate)
+    if rate <= 0:
+        raise ValueError("exchange_rate must be positive")
+    source = quote.currency.strip().upper()
+    if source == target and rate != 1:
+        raise ValueError("exchange_rate must be 1 when source and target currencies match")
+    try:
+        converted = DecimalSupplierQuote(
+            supplier=quote.supplier.strip(),
+            currency=target,
+            goods_cost=quote.goods_cost * rate,
+            freight=quote.freight * rate,
+            insurance=quote.insurance * rate,
+            duty_rate=quote.duty_rate,
+            other_fees=quote.other_fees * rate,
+        )
+    except DecimalException as exc:
+        raise ValueError("decimal currency conversion exceeded the active decimal context") from exc
+    _validate_decimal_quote(converted)
+    return DecimalSupplierQuoteConversion(quote, converted, rate)
+
+
+def compare_suppliers_decimal(
+    quotes: Iterable[DecimalSupplierQuote],
+) -> list[DecimalSupplierComparison]:
+    """Compare same-currency Decimal quotes by landed cost, lowest first."""
+    quote_list = list(quotes)
+    if not quote_list:
+        raise ValueError("at least one supplier quote is required")
+    results = []
+    seen = set()
+    currencies = set()
+    for quote in quote_list:
+        _validate_decimal_quote(quote)
+        supplier = quote.supplier.strip()
+        key = supplier.casefold()
+        if key in seen:
+            raise ValueError(f"duplicate supplier name: {supplier}")
+        seen.add(key)
+        currency = quote.currency.strip().upper()
+        currencies.add(currency)
+        landed = calculate_landed_cost_decimal(
+            goods_cost=quote.goods_cost,
+            freight=quote.freight,
+            insurance=quote.insurance,
+            duty_rate=quote.duty_rate,
+            other_fees=quote.other_fees,
+        )
+        results.append(DecimalSupplierComparison(supplier, currency, landed))
+    if len(currencies) != 1:
+        raise ValueError("all supplier quotes must use the same currency")
+    return sorted(results, key=lambda item: item.landed_cost.total)
+
+
+def compare_suppliers_in_currency_decimal(
+    quotes: Iterable[DecimalSupplierQuote],
+    *,
+    exchange_rates: dict[str, Decimal | str | int | float],
+    target_currency: str,
+) -> list[DecimalSupplierComparison]:
+    """Compare mixed-currency Decimal quotes using direct rates to one target.
+
+    exchange_rates maps each source currency code to target-currency units
+    per source unit. Cross-rate chaining is deliberately not performed.
+    """
+    if not isinstance(target_currency, str):
+        raise ValueError("target_currency must be a three-letter ASCII currency code")
+    target = target_currency.strip().upper()
+    if len(target) != 3 or not target.isascii() or not target.isalpha():
+        raise ValueError("target_currency must be a three-letter ASCII currency code")
+    if not isinstance(exchange_rates, dict):
+        raise ValueError("exchange_rates must be a mapping of source currencies to rates")
+    normalized_rates = {}
+    for code, raw_rate in exchange_rates.items():
+        if not isinstance(code, str):
+            raise ValueError("exchange-rate currency keys must be three-letter ASCII codes")
+        key = code.strip().upper()
+        if len(key) != 3 or not key.isascii() or not key.isalpha():
+            raise ValueError("exchange-rate currency keys must be three-letter ASCII codes")
+        if key in normalized_rates:
+            raise ValueError(f"duplicate exchange rate for source currency: {key}")
+        rate = _as_decimal("exchange rate", raw_rate)
+        if rate <= 0:
+            raise ValueError("exchange rates must be positive")
+        normalized_rates[key] = rate
+    quote_list = list(quotes)
+    if not quote_list:
+        raise ValueError("at least one supplier quote is required")
+    seen = set()
+    results = []
+    for quote in quote_list:
+        _validate_decimal_quote(quote)
+        supplier = quote.supplier.strip()
+        key = supplier.casefold()
+        if key in seen:
+            raise ValueError(f"duplicate supplier name: {supplier}")
+        seen.add(key)
+        source = quote.currency.strip().upper()
+        if source not in normalized_rates:
+            raise ValueError(f"missing exchange rate for source currency: {source}")
+        conversion = convert_supplier_quote_decimal(
+            quote, target_currency=target, exchange_rate=normalized_rates[source]
+        )
+        converted = conversion.converted_quote
+        landed = calculate_landed_cost_decimal(
+            goods_cost=converted.goods_cost,
+            freight=converted.freight,
+            insurance=converted.insurance,
+            duty_rate=converted.duty_rate,
+            other_fees=converted.other_fees,
+        )
+        results.append(DecimalSupplierComparison(supplier, target, landed, conversion))
+    return sorted(results, key=lambda item: item.landed_cost.total)
