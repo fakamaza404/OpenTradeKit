@@ -1,7 +1,7 @@
 
 import pytest
 
-from opentradekit import SupplierQuote, compare_suppliers
+from opentradekit import SupplierQuote, compare_suppliers, convert_supplier_quote
 
 
 def test_suppliers_are_sorted_by_landed_cost():
