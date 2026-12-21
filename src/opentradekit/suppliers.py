@@ -92,7 +92,7 @@ def convert_supplier_quote(
 
     try:
         rate = float(exchange_rate)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError("exchange_rate must be a number") from exc
 
     if not isfinite(rate) or rate <= 0:
