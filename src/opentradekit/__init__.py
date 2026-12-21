@@ -34,6 +34,8 @@ from .trade_documents import (
     TradeParty,
     export_trade_document_csv,
     import_trade_document_csv,
+    export_trade_document_json,
+    import_trade_document_json,
 )
 from .shipment import (
     ShipmentCharge,
@@ -64,6 +66,8 @@ __all__ = [
     "TradeParty",
     "export_trade_document_csv",
     "import_trade_document_csv",
+    "export_trade_document_json",
+    "import_trade_document_json",
     "export_trade_document_pdf",
     "get_incoterm",
     "list_incoterms",
