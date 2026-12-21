@@ -209,3 +209,38 @@ def test_malformed_provider_field_types_are_rejected(monkeypatch, payload):
 def test_timeout_rejects_integer_too_large_to_convert_to_float():
     with pytest.raises(ValueError, match="timeout"):
         get_exchange_rate("USD", "EUR", timeout=10**10000)
+
+
+
+@pytest.mark.parametrize(
+    "changes,match",
+    [
+        ({"rate": True}, "finite, positive"),
+        ({"rate": float("inf")}, "finite, positive"),
+        ({"base_currency": "US D"}, "three-letter ASCII"),
+        ({"quote_currency": None}, "three-letter ASCII"),
+        ({"fetched_at": datetime(2026, 12, 21)}, "timezone-aware"),
+        ({"source": " "}, "source must not be empty"),
+        ({"rate_date": "2026-12-18"}, "date or None"),
+        ({"base_currency": "USD", "quote_currency": "USD", "rate": 2}, "identity"),
+    ],
+)
+def test_conversion_rejects_malformed_exchange_rate_records(changes, match):
+    from dataclasses import replace
+    from opentradekit import SupplierQuote, convert_supplier_quote_with_rate
+
+    rate = exchange_rates.ExchangeRate(
+        base_currency="USD",
+        quote_currency="CNY",
+        rate=7.1,
+        rate_date=date(2026, 12, 18),
+        fetched_at=datetime(2026, 12, 21, tzinfo=timezone.utc),
+        source="Test provider",
+    )
+    malformed = replace(rate, **changes)
+
+    with pytest.raises(ValueError, match=match):
+        convert_supplier_quote_with_rate(
+            SupplierQuote("Supplier A", "USD", 100),
+            exchange_rate=malformed,
+        )
