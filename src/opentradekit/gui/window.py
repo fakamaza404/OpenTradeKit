@@ -910,8 +910,11 @@ class MainWindow(QMainWindow):
         refresh.clicked.connect(self._refresh_history)
         details = QPushButton("View selected record")
         details.clicked.connect(self._show_selected_history_details)
+        load_calculation = QPushButton("Load calculation into calculator")
+        load_calculation.clicked.connect(self._load_selected_calculation)
         actions.addWidget(refresh)
         actions.addWidget(details)
+        actions.addWidget(load_calculation)
         actions.addStretch()
         card_layout.addLayout(actions)
         layout.addWidget(card)
@@ -961,6 +964,47 @@ class MainWindow(QMainWindow):
                 item = QTableWidgetItem(value)
                 item.setData(Qt.ItemDataRole.UserRole, record)
                 self.history_table.setItem(row, col, item)
+
+    def _load_selected_calculation(self) -> None:
+        row = self.history_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "Select a record", "Select a calculation first.")
+            return
+        item = self.history_table.item(row, 0)
+        record = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not record or record["kind"] != "calculation":
+            QMessageBox.information(
+                self, "Cannot load record",
+                "Only Import Cost calculations can be loaded into the calculator.",
+            )
+            return
+        data = record["data"]
+        try:
+            inputs = json.loads(str(data["inputs_json"]))
+            values = {
+                "goods_cost": Decimal(str(inputs["goods_cost"])),
+                "freight": Decimal(str(inputs["freight"])),
+                "insurance": Decimal(str(inputs["insurance"])),
+                "duty_rate": Decimal(str(inputs["duty_rate"])) * Decimal("100"),
+                "other_fees": Decimal(str(inputs["other_fees"])),
+            }
+            if any(not value.is_finite() or value < 0 for value in values.values()):
+                raise ValueError("Saved inputs contain invalid values.")
+        except (KeyError, TypeError, ValueError, InvalidOperation, json.JSONDecodeError) as exc:
+            QMessageBox.warning(self, "Cannot load calculation", f"Saved calculation data is invalid: {exc}")
+            return
+
+        self.goods.setValue(float(values["goods_cost"]))
+        self.freight.setValue(float(values["freight"]))
+        self.insurance.setValue(float(values["insurance"]))
+        self.duty.setValue(float(values["duty_rate"]))
+        self.other_fees.setValue(float(values["other_fees"]))
+        self.currency.setText(str(data["currency"]).upper())
+        project_index = self.cost_project.findData(data.get("project_id"))
+        self.cost_project.setCurrentIndex(project_index if project_index >= 0 else 0)
+        self.pages.setCurrentIndex(1)
+        self.cost_result.setText("—")
+        self.cost_breakdown.setText("Saved values loaded. Select Calculate landed cost to run the calculation again.")
 
     def _show_selected_history_details(self) -> None:
         row = self.history_table.currentRow()
