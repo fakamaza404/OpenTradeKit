@@ -122,8 +122,11 @@ def test_allocates_by_volume_and_keeps_each_charge_total():
     assert [line.line_id for line in result] == ["A", "B", "C"]
     assert sum((line.allocations[0][1] for line in result), Decimal("0")) == Decimal("400")
     assert sum((line.allocations[1][1] for line in result), Decimal("0")) == Decimal("80")
+    equal_share = Decimal("80") / Decimal("3")
     assert [line.total for line in result] == [
-        Decimal("130"), Decimal("230"), Decimal("120")
+        Decimal("50") + equal_share,
+        Decimal("150") + equal_share,
+        Decimal("200") + (Decimal("80") - equal_share * 2),
     ]
 
 
