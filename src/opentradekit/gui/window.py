@@ -412,13 +412,13 @@ class MainWindow(QMainWindow):
         insurance = "Yes" if rule.seller_must_arrange_insurance else "No"
         self.incoterm_detail_title.setText(f"{rule.code} — {rule.name}")
         self.incoterm_detail.setText(
-            f"Transport: {', '.join(rule.transport_modes)}\\n\\n"
-            f"Delivery: {rule.delivery_point}\\n\\n"
-            f"Transfer of risk: {rule.risk_transfer}\\n\\n"
-            f"Main carriage paid by: {rule.main_carriage_payer}\\n"
-            f"Export clearance: {rule.export_clearance}\\n"
-            f"Import clearance: {rule.import_clearance}\\n"
-            f"Seller must arrange insurance: {insurance}\\n"
+            f"Transport: {', '.join(rule.transport_modes)}\n\n"
+            f"Delivery: {rule.delivery_point}\n\n"
+            f"Transfer of risk: {rule.risk_transfer}\n\n"
+            f"Main carriage paid by: {rule.main_carriage_payer}\n"
+            f"Export clearance: {rule.export_clearance}\n"
+            f"Import clearance: {rule.import_clearance}\n"
+            f"Seller must arrange insurance: {insurance}\n"
             f"Unloading at destination: {rule.unloading_at_destination}"
         )
 
