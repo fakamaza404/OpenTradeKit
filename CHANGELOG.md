@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to OpenTradeKit are documented in this file.
+
+This project follows a lightweight Keep a Changelog format. Dates and release
+versions will be added when a release is published.
+
+## [Unreleased]
+
+### Added
+- Float- and Decimal-based landed-cost and margin calculations.
+- Supplier quote comparison in a shared currency and across currencies.
+- Dated reference exchange-rate retrieval through Frankfurter, with conversion
+  provenance retained in comparison results.
+- CSV import/export for supplier quotes, comparisons, and conversion audit
+  records.
+- Optional Excel import/export, including normalized comparisons with an FX
+  audit trail.
+- Regression coverage for invalid numeric values, malformed exchange-rate
+  records, and CSV/Excel validation.
+
+### Changed
+- Strengthened validation of numeric inputs, supplier names, currency fields,
+  exchange-rate records, and Excel monetary cells.
+- Boolean values are rejected where numeric amounts or exchange rates are
+  expected.
+- Oversized values that cannot be represented as finite floats are rejected
+  with a clear validation error.
+
+### Notes
+- No PyPI release has been published by this changelog entry.
+- Currency rounding is not applied automatically; callers remain responsible
+  for applying the appropriate currency- and transaction-specific rules.
+- Frankfurter rates are reference rates, not executable bid/ask prices.
