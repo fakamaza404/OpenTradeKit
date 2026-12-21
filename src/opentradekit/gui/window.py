@@ -222,7 +222,7 @@ class MainWindow(QMainWindow):
                 self.shipment_results.setItem(row, col, item)
 
     def _trade_documents_page(self) -> QWidget:
-        page, layout = self._page_shell("Trade Documents", "Prepare invoice and packing-list data, then export CSV or JSON.")
+        page, layout = self._page_shell("Trade Documents", "Prepare commercial invoices, proforma invoices and packing lists; export to PDF, CSV or JSON.")
         parties, parties_layout = panel()
         form = QFormLayout()
         self.doc_type = QComboBox()
