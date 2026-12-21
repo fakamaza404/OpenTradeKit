@@ -93,6 +93,33 @@ print(quote_eur.goods_cost)  # 920.0
 
 The exchange rate means **target-currency units for one source-currency unit**.
 
+### 4. Fetch a reference exchange rate
+
+OpenTradeKit can retrieve a dated reference rate from [Frankfurter](https://frankfurter.dev/) without an API key:
+
+```python
+from opentradekit import SupplierQuote, convert_supplier_quote, get_exchange_rate
+
+rate = get_exchange_rate("USD", "CNY")
+
+quote_usd = SupplierQuote("Supplier A", "USD", goods_cost=1000)
+quote_cny = convert_supplier_quote(
+    quote_usd,
+    target_currency=rate.quote_currency,
+    exchange_rate=rate.rate,
+)
+
+print(quote_cny.goods_cost)
+print(rate.rate_date)  # Date of the provider's observation
+print(rate.fetched_at)  # When this computer retrieved the rate (UTC)
+print(rate.source)
+```
+
+The same function supports pairs such as `USD/TRY`, `CNY/USD`, and `TRY/EUR`, subject to provider coverage. It returns an `ExchangeRate` containing the currency pair, rate, observation date, retrieval timestamp, and source. Network failures and invalid provider responses raise `RuntimeError`; invalid arguments raise `ValueError`.
+
+**Important:** Frankfurter supplies reference middle rates, not live executable bid/ask prices. Rates are published by contributing sources once or a few times per day and may not reflect a bank's, payment provider's, or exchange desk's actual transaction rate. For auditability, keep the returned rate and its observation date with the transaction. For customs, tax, or regulatory reporting, use the specific official rate required by the relevant authority.
+
+
 Currency codes are not restricted to a built-in list. You can use codes such as `CNY` (Chinese yuan) and `TRY` (Turkish lira), as well as `USD`, `EUR`, or other currencies. For example, set `target_currency="CNY"` or `target_currency="TRY"` when converting a quote. The exchange rate must be supplied by you and should match the transaction's chosen source and date. In this example, 1 USD = 0.92 EUR. The rate must be supplied by the caller; OpenTradeKit does not fetch live exchange rates or determine which rate is appropriate for a transaction. Converted monetary amounts are not rounded automatically. The duty percentage is unchanged.
 
 ## CSV import and export
