@@ -173,3 +173,13 @@ def test_conversion_record_requires_exchange_rate_object():
 
     with pytest.raises(ValueError, match="ExchangeRate"):
         convert_supplier_quote_with_rate(quote, exchange_rate=7.1)
+
+
+
+@pytest.mark.parametrize(
+    ("base", "quote"),
+    [("US", "EUR"), ("USD", "EURO"), ("12D", "EUR"), ("€UR", "USD")],
+)
+def test_exchange_rate_rejects_malformed_currency_code(base, quote):
+    with pytest.raises(ValueError, match="three-letter ASCII"):
+        get_exchange_rate(base, quote)
