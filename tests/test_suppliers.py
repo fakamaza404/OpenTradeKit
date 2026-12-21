@@ -300,3 +300,69 @@ def test_decimal_comparison_rejects_duplicate_supplier_names():
             DecimalSupplierQuote("A", "USD", Decimal("10")),
             DecimalSupplierQuote("a", "USD", Decimal("11")),
         ])
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("goods_cost", "-0.01"),
+        ("freight", "-1"),
+        ("insurance", "NaN"),
+        ("other_fees", "Infinity"),
+        ("duty_rate", "-0.01"),
+        ("duty_rate", "1.01"),
+    ],
+)
+def test_decimal_supplier_quote_rejects_invalid_amounts_and_duty_rates(field, value):
+    values = {
+        "goods_cost": "10",
+        "freight": "0",
+        "insurance": "0",
+        "duty_rate": "0",
+        "other_fees": "0",
+    }
+    values[field] = value
+    quote = DecimalSupplierQuote("Supplier A", "USD", **values)
+
+    with pytest.raises(ValueError):
+        compare_suppliers_decimal([quote])
+
+
+@pytest.mark.parametrize("rate", ["0", "-1", "NaN", "Infinity"])
+def test_decimal_supplier_conversion_rejects_invalid_exchange_rates(rate):
+    quote = DecimalSupplierQuote("Supplier A", "USD", "10")
+
+    with pytest.raises(ValueError):
+        convert_supplier_quote_decimal(
+            quote, target_currency="EUR", exchange_rate=rate
+        )
+
+
+def test_decimal_supplier_conversion_requires_identity_rate_of_one():
+    quote = DecimalSupplierQuote("Supplier A", "USD", "10")
+
+    with pytest.raises(ValueError, match="must be 1"):
+        convert_supplier_quote_decimal(
+            quote, target_currency="USD", exchange_rate="1.0001"
+        )
+
+
+def test_decimal_mixed_currency_comparison_rejects_duplicate_normalized_rate_keys():
+    quote = DecimalSupplierQuote("Supplier A", "USD", "10")
+
+    with pytest.raises(ValueError, match="duplicate exchange rate"):
+        compare_suppliers_in_currency_decimal(
+            [quote],
+            exchange_rates={"USD": "1", " usd ": "1"},
+            target_currency="USD",
+        )
+
+
+def test_decimal_same_currency_comparison_rejects_mixed_currencies():
+    quotes = [
+        DecimalSupplierQuote("Supplier A", "USD", "10"),
+        DecimalSupplierQuote("Supplier B", "EUR", "9"),
+    ]
+
+    with pytest.raises(ValueError, match="same currency"):
+        compare_suppliers_decimal(quotes)
