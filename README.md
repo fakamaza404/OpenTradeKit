@@ -267,6 +267,28 @@ save_supplier_comparisons_excel(results, "supplier_comparison.xlsx")
 
 The comparison workbook includes the cost breakdown and landed cost, with a frozen header row and filters. Excel formulas are not evaluated by OpenTradeKit; import reads cached cell values when available.
 
+For cross-currency comparisons, export the normalized results with the original quote and FX audit trail:
+
+```python
+from opentradekit import (
+    compare_suppliers_in_currency,
+    save_normalized_supplier_comparisons_excel,
+)
+
+ranked = compare_suppliers_in_currency(
+    quotes,
+    exchange_rates=rates,
+    target_currency="CNY",
+)
+save_normalized_supplier_comparisons_excel(
+    ranked,
+    "supplier_comparison_cny.xlsx",
+)
+```
+
+The **Normalized comparison** worksheet contains original quote amounts, source and target currencies, the applied rate, provider observation date, UTC retrieval timestamp, converted cost components, and landed cost. A second **Methodology** worksheet explains the calculation fields. Results are ranked by landed cost in the target currency. Identity conversions have no provider observation date, which is left blank rather than fabricated.
+
+
 ## Contributing
 
 Issues and pull requests are welcome. Please include tests for bug fixes and new calculations. See [CONTRIBUTING.md](CONTRIBUTING.md).
