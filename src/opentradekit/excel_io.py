@@ -5,7 +5,13 @@ from typing import Iterable
 from math import isfinite
 
 from .calculations import calculate_landed_cost
-from .suppliers import SupplierComparison, SupplierQuote
+from .suppliers import (
+    SupplierComparison,
+    SupplierNormalizedComparison,
+    SupplierQuote,
+    SupplierQuoteConversion,
+    convert_supplier_quote,
+)
 
 
 REQUIRED_COLUMNS = {"supplier", "currency", "goods_cost"}
@@ -180,7 +186,7 @@ def save_supplier_comparisons_excel(
 
 
 def save_normalized_supplier_comparisons_excel(
-    comparisons: Iterable,
+    comparisons: Iterable[SupplierNormalizedComparison],
     file_path: str | Path,
 ) -> None:
     """Export common-currency comparisons with original amounts and FX audit data.
@@ -192,8 +198,6 @@ def save_normalized_supplier_comparisons_excel(
     openpyxl = _openpyxl()
     from openpyxl.styles import Font, PatternFill
     from openpyxl.utils import get_column_letter
-    from .suppliers import SupplierNormalizedComparison
-
     items = list(comparisons)
     if not items:
         raise ValueError("at least one normalized supplier comparison is required")
@@ -203,6 +207,52 @@ def save_normalized_supplier_comparisons_excel(
     target_currencies = {item.currency for item in items}
     if len(target_currencies) != 1:
         raise ValueError("all normalized comparisons must use the same target currency")
+
+    # Validate the audit trail before writing a report. These records may be
+    # constructed by callers, so do not assume they came from our comparison API.
+    for item in items:
+        conversion = item.conversion
+        if not isinstance(conversion, SupplierQuoteConversion):
+            raise ValueError("each comparison must contain a SupplierQuoteConversion")
+        original = conversion.original_quote
+        converted = conversion.converted_quote
+        rate = conversion.exchange_rate
+        if not all(isinstance(value, expected) for value, expected in (
+            (original, SupplierQuote), (converted, SupplierQuote),
+        )):
+            raise ValueError("conversion must contain valid original and converted quotes")
+        if not isinstance(rate, ExchangeRate):
+            raise ValueError("conversion must contain an ExchangeRate")
+        if not isinstance(rate.base_currency, str) or not isinstance(rate.quote_currency, str):
+            raise ValueError("exchange-rate currencies must be non-empty strings")
+        base = rate.base_currency.strip().upper()
+        target = rate.quote_currency.strip().upper()
+        if not base or not target or original.currency.strip().upper() != base:
+            raise ValueError("exchange-rate base currency must match the original quote")
+        if converted.currency.strip().upper() != target:
+            raise ValueError("exchange-rate quote currency must match the converted quote")
+        if not isinstance(rate.rate, (int, float)) or not isfinite(rate.rate) or rate.rate <= 0:
+            raise ValueError("exchange rate must be finite and positive")
+        if base == target and rate.rate != 1:
+            raise ValueError("identity exchange rates must equal 1")
+        if not isinstance(rate.source, str) or not rate.source.strip():
+            raise ValueError("exchange-rate source must not be empty")
+        if not hasattr(rate.fetched_at, "tzinfo") or rate.fetched_at.tzinfo is None:
+            raise ValueError("exchange-rate fetched_at must be timezone-aware")
+        expected = convert_supplier_quote(
+            original, target_currency=target, exchange_rate=rate.rate
+        )
+        if converted != expected:
+            raise ValueError("converted quote does not match the original quote and exchange rate")
+        expected_cost = calculate_landed_cost(
+            goods_cost=converted.goods_cost,
+            freight=converted.freight,
+            insurance=converted.insurance,
+            duty_rate=converted.duty_rate,
+            other_fees=converted.other_fees,
+        )
+        if item.landed_cost != expected_cost:
+            raise ValueError("landed cost does not match the converted quote")
 
     workbook = openpyxl.Workbook()
     worksheet = workbook.active
