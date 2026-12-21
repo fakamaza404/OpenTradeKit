@@ -242,6 +242,48 @@ for result in ranked:
 
 Available functions are `convert_supplier_quote_decimal`, `compare_suppliers_decimal`, and `compare_suppliers_in_currency_decimal`. The mixed-currency comparison expects a direct source-to-target rate for every source currency; it does not chain cross-rates. Duty rates remain percentages and are not converted. Decimal results are not rounded automatically, and division precision (where applicable) follows the active Decimal context. The rate dictionary stores numeric rates, not dated provider records; use the existing float-based `ExchangeRate` workflow when you need Frankfurter date/source provenance and CSV/Excel audit exports. Decimal supplier quotes are not currently supported by the existing CSV/Excel import/export functions.
 
+## Shipment charge allocation
+
+Use `allocate_shipment_charges` to distribute shared shipment costs across
+individual shipment lines. Allocation is performed with `Decimal` arithmetic
+and supports five bases:
+
+- `value`: proportion of each line's goods value;
+- `quantity`: proportion of units;
+- `weight`: proportion of line weight;
+- `volume`: proportion of line volume;
+- `equal`: equal share per line.
+
+```python
+from opentradekit import (
+    ShipmentCharge,
+    ShipmentLine,
+    allocate_shipment_charges,
+)
+
+lines = [
+    ShipmentLine("SKU-001", quantity="10", goods_value="500", weight="20"),
+    ShipmentLine("SKU-002", quantity="5", goods_value="1500", weight="80"),
+]
+
+charges = [
+    ShipmentCharge("Ocean freight", "600", allocation_basis="weight"),
+    ShipmentCharge("Export handling", "100", allocation_basis="equal"),
+]
+
+allocations = allocate_shipment_charges(lines, charges)
+for line in allocations:
+    print(line.line_id, line.allocations, line.total)
+```
+
+All charge amounts must use the same currency. The library does not convert
+currencies, determine customs values, or decide which allocation basis is
+legally required. Choose a basis appropriate to the charge and applicable
+contractual, accounting, and customs rules. No currency rounding is applied;
+any Decimal division remainder is assigned to the final input line so that
+each charge is fully allocated. The allocation output is a cost-distribution
+result, not a customs valuation ruling.
+
 ## CSV import and export
 
 Create a CSV file with these columns:
