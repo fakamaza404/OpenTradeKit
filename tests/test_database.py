@@ -78,3 +78,43 @@ def test_duplicate_project_names_are_rejected_case_insensitively(tmp_path):
         assert "already exists" in str(exc)
     else:
         raise AssertionError("duplicate project names must be rejected")
+
+
+def test_update_calculation_changes_values_and_keeps_original_date(tmp_path):
+    store = LocalStore(tmp_path / "opentradekit.sqlite3")
+    original_project = store.create_project("Original")
+    replacement_project = store.create_project("Replacement")
+    calculation_id = store.save_calculation(
+        currency="USD", inputs={"goods_cost": "100"}, total="110",
+        project_id=original_project,
+    )
+    original = store.list_calculations()[0]
+
+    store.update_calculation(
+        calculation_id, currency="eur",
+        inputs={"goods_cost": "200", "freight": "15"}, total="215",
+        project_id=replacement_project,
+    )
+
+    updated = store.list_calculations()[0]
+    assert updated["id"] == calculation_id
+    assert updated["created_at"] == original["created_at"]
+    assert updated["currency"] == "EUR"
+    assert updated["total"] == "215"
+    assert updated["project_id"] == replacement_project
+    assert updated["inputs_json"] == '{"freight": "15", "goods_cost": "200"}'
+    assert len(store.list_calculations()) == 1
+
+
+def test_update_calculation_rejects_missing_record_and_invalid_project(tmp_path):
+    store = LocalStore(tmp_path / "opentradekit.sqlite3")
+    calculation_id = store.save_calculation(
+        currency="USD", inputs={"goods_cost": "100"}, total="100"
+    )
+    with pytest.raises(ValueError, match="project was not found"):
+        store.update_calculation(
+            calculation_id, currency="USD", inputs={}, total="0", project_id=999
+        )
+    with pytest.raises(ValueError, match="calculation was not found"):
+        store.update_calculation(999, currency="USD", inputs={}, total="0")
+    assert store.list_calculations()[0]["total"] == "100"
