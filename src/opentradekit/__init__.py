@@ -8,9 +8,11 @@ from .calculations import (
 )
 from .suppliers import (
     SupplierComparison,
+    SupplierNormalizedComparison,
     SupplierQuote,
     SupplierQuoteConversion,
     compare_suppliers,
+    compare_suppliers_in_currency,
     convert_supplier_quote,
     convert_supplier_quote_with_rate,
 )
@@ -27,12 +29,14 @@ __all__ = [
     "LandedCost",
     "Margin",
     "SupplierComparison",
+    "SupplierNormalizedComparison",
     "SupplierQuote",
     "SupplierQuoteConversion",
     "get_exchange_rate",
     "calculate_landed_cost",
     "calculate_margin",
     "compare_suppliers",
+    "compare_suppliers_in_currency",
     "convert_supplier_quote",
     "convert_supplier_quote_with_rate",
     "load_supplier_quotes_csv",
