@@ -49,7 +49,7 @@ def get_exchange_rate(
 
     try:
         request_timeout = float(timeout)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError("timeout must be a positive finite number") from exc
     if not isfinite(request_timeout) or request_timeout <= 0:
         raise ValueError("timeout must be a positive finite number")
@@ -80,11 +80,21 @@ def get_exchange_rate(
         raise RuntimeError("exchange-rate provider returned an unexpected response")
 
     try:
-        returned_base = str(payload["base"]).upper()
-        returned_quote = str(payload["quote"]).upper()
-        rate = float(payload["rate"])
-        rate_date = date.fromisoformat(payload["date"])
-    except (KeyError, TypeError, ValueError) as exc:
+        raw_base = payload["base"]
+        raw_quote = payload["quote"]
+        raw_rate = payload["rate"]
+        raw_date = payload["date"]
+        if not isinstance(raw_base, str) or not isinstance(raw_quote, str):
+            raise TypeError("currency codes must be strings")
+        if isinstance(raw_rate, bool) or not isinstance(raw_rate, (int, float)):
+            raise TypeError("rate must be a JSON number")
+        if not isinstance(raw_date, str):
+            raise TypeError("date must be a string")
+        returned_base = raw_base.upper()
+        returned_quote = raw_quote.upper()
+        rate = float(raw_rate)
+        rate_date = date.fromisoformat(raw_date)
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise RuntimeError("exchange-rate provider response is missing valid rate data") from exc
 
     if returned_base != base or returned_quote != quote:
