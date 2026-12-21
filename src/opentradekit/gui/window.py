@@ -83,6 +83,7 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(APP_STYLE)
         data_directory = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
         self.store = LocalStore(data_directory / 'opentradekit.sqlite3')
+        self.loaded_calculation_id: int | None = None
 
         root = QWidget()
         root_layout = QHBoxLayout(root)
@@ -704,6 +705,20 @@ class MainWindow(QMainWindow):
         self.calculate_button = QPushButton("Calculate landed cost")
         self.calculate_button.clicked.connect(self._calculate_landed_cost)
         card_layout.addWidget(self.calculate_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.loaded_calculation_status = QLabel("No saved calculation is being edited.")
+        self.loaded_calculation_status.setObjectName("muted")
+        card_layout.addWidget(self.loaded_calculation_status)
+        save_actions = QHBoxLayout()
+        self.save_changes_button = QPushButton("Save changes")
+        self.save_changes_button.setEnabled(False)
+        self.save_changes_button.clicked.connect(lambda: self._calculate_landed_cost(save_mode="update"))
+        self.save_as_new_button = QPushButton("Save as new")
+        self.save_as_new_button.setEnabled(False)
+        self.save_as_new_button.clicked.connect(lambda: self._calculate_landed_cost(save_mode="new"))
+        save_actions.addWidget(self.save_changes_button)
+        save_actions.addWidget(self.save_as_new_button)
+        save_actions.addStretch()
+        card_layout.addLayout(save_actions)
 
         self.cost_result = QLabel("—")
         self.cost_result.setStyleSheet("font-size: 30px; font-weight: 700; color: #1769e0;")
@@ -715,7 +730,7 @@ class MainWindow(QMainWindow):
         layout.addStretch()
         return page
 
-    def _calculate_landed_cost(self) -> None:
+    def _calculate_landed_cost(self, *, save_mode: str | None = None) -> None:
         currency = self.currency.text().strip().upper()
         if len(currency) != 3 or not currency.isascii() or not currency.isalpha():
             QMessageBox.warning(self, "Invalid currency", "Enter a three-letter currency code, such as USD.")
@@ -734,7 +749,28 @@ class MainWindow(QMainWindow):
 
         self.cost_result.setText(f"{result.total:,.2f} {currency}")
         inputs = {"goods_cost": str(self.goods.value()), "freight": str(self.freight.value()), "insurance": str(self.insurance.value()), "duty_rate": str(self.duty.value() / 100), "other_fees": str(self.other_fees.value())}
-        self.store.save_calculation(currency=currency, inputs=inputs, total=str(result.total), project_id=self.cost_project.currentData())
+        project_id = self.cost_project.currentData()
+        active_mode = save_mode or ("new" if self.loaded_calculation_id is None else "calculate")
+        try:
+            if active_mode == "update":
+                if self.loaded_calculation_id is None:
+                    raise ValueError("Load a saved calculation before updating it.")
+                self.store.update_calculation(
+                    self.loaded_calculation_id, currency=currency, inputs=inputs,
+                    total=str(result.total), project_id=project_id,
+                )
+                self.loaded_calculation_status.setText(f"Editing saved calculation #{self.loaded_calculation_id} — changes saved.")
+            elif active_mode == "new":
+                new_id = self.store.save_calculation(
+                    currency=currency, inputs=inputs, total=str(result.total), project_id=project_id,
+                )
+                self.loaded_calculation_id = new_id
+                self.loaded_calculation_status.setText(f"Editing saved calculation #{new_id}.")
+                self.save_changes_button.setEnabled(True)
+                self.save_as_new_button.setEnabled(True)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Cannot save calculation", str(exc))
+            return
         self._refresh_history()
         self.cost_breakdown.setText(
             f"Goods {result.goods_cost:,.2f}  •  Freight {result.freight:,.2f}  •  "
@@ -1002,6 +1038,10 @@ class MainWindow(QMainWindow):
         self.currency.setText(str(data["currency"]).upper())
         project_index = self.cost_project.findData(data.get("project_id"))
         self.cost_project.setCurrentIndex(project_index if project_index >= 0 else 0)
+        self.loaded_calculation_id = int(data["id"])
+        self.loaded_calculation_status.setText(f"Editing saved calculation #{self.loaded_calculation_id}.")
+        self.save_changes_button.setEnabled(True)
+        self.save_as_new_button.setEnabled(True)
         self.pages.setCurrentIndex(1)
         self.cost_result.setText("—")
         self.cost_breakdown.setText("Saved values loaded. Select Calculate landed cost to run the calculation again.")
