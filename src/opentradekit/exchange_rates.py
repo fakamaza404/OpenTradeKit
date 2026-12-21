@@ -18,7 +18,7 @@ class ExchangeRate:
     base_currency: str
     quote_currency: str
     rate: float
-    rate_date: date
+    rate_date: date | None
     fetched_at: datetime
     source: str = "Frankfurter"
 
@@ -57,7 +57,7 @@ def get_exchange_rate(
             base_currency=base,
             quote_currency=quote,
             rate=1.0,
-            rate_date=now.date(),
+            rate_date=None,
             fetched_at=now,
             source="Identity (no external rate)",
         )
