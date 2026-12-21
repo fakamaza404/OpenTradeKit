@@ -365,6 +365,16 @@ class MainWindow(QMainWindow):
         self._refresh_projects()
         return page
 
+    def _refresh_project_selectors(self) -> None:
+        for selector_name in ("cost_project", "supplier_project"):
+            selector = getattr(self, selector_name, None)
+            if selector is None:
+                continue
+            selected_id = selector.currentData()
+            self._fill_project_selector(selector)
+            index = selector.findData(selected_id)
+            selector.setCurrentIndex(index if index >= 0 else 0)
+
     def _refresh_projects(self) -> None:
         if not hasattr(self, "project_table"):
             return
@@ -376,6 +386,7 @@ class MainWindow(QMainWindow):
                 item.setData(Qt.ItemDataRole.UserRole, project["id"])
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.project_table.setItem(row, col, item)
+        self._refresh_project_selectors()
 
     def _selected_project_record(self):
         row = self.project_table.currentRow()
