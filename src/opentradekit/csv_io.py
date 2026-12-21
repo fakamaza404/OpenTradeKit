@@ -4,7 +4,7 @@ import csv
 from pathlib import Path
 from typing import Iterable
 
-from .suppliers import SupplierComparison, SupplierQuote
+from .suppliers import SupplierComparison, SupplierQuote, SupplierQuoteConversion
 
 
 REQUIRED_COLUMNS = {"supplier", "currency", "goods_cost"}
@@ -125,5 +125,64 @@ def save_supplier_comparisons_csv(
                     "duty": cost.duty,
                     "other_fees": cost.other_fees,
                     "landed_cost": cost.total,
+                }
+            )
+
+def save_quote_conversions_csv(
+    conversions: Iterable[SupplierQuoteConversion],
+    file_path: str | Path,
+) -> None:
+    """Export quote conversions with original amounts and rate provenance."""
+    fieldnames = [
+        "supplier",
+        "source_currency",
+        "target_currency",
+        "original_goods_cost",
+        "original_freight",
+        "original_insurance",
+        "original_duty_rate",
+        "original_other_fees",
+        "converted_goods_cost",
+        "converted_freight",
+        "converted_insurance",
+        "converted_duty_rate",
+        "converted_other_fees",
+        "exchange_rate",
+        "rate_date",
+        "rate_fetched_at",
+        "rate_source",
+    ]
+
+    with open(file_path, "w", encoding="utf-8", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
+        writer.writeheader()
+
+        for record in conversions:
+            if not isinstance(record, SupplierQuoteConversion):
+                raise ValueError("each item must be a SupplierQuoteConversion")
+
+            original = record.original_quote
+            converted = record.converted_quote
+            rate = record.exchange_rate
+
+            writer.writerow(
+                {
+                    "supplier": original.supplier,
+                    "source_currency": original.currency,
+                    "target_currency": converted.currency,
+                    "original_goods_cost": original.goods_cost,
+                    "original_freight": original.freight,
+                    "original_insurance": original.insurance,
+                    "original_duty_rate": original.duty_rate,
+                    "original_other_fees": original.other_fees,
+                    "converted_goods_cost": converted.goods_cost,
+                    "converted_freight": converted.freight,
+                    "converted_insurance": converted.insurance,
+                    "converted_duty_rate": converted.duty_rate,
+                    "converted_other_fees": converted.other_fees,
+                    "exchange_rate": rate.rate,
+                    "rate_date": rate.rate_date.isoformat() if rate.rate_date else "",
+                    "rate_fetched_at": rate.fetched_at.isoformat(),
+                    "rate_source": rate.source,
                 }
             )
