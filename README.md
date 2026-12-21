@@ -318,6 +318,65 @@ transfers earlier. Incoterms do not determine transfer of ownership, payment
 terms, product specifications, or remedies for breach. Confirm details against
 the official ICC publication and the transaction's actual contract.
 
+## Trade document data and CSV export
+
+OpenTradeKit provides shared, validated data structures for three common trade
+documents: commercial invoices, proforma invoices, and packing lists. Create
+the party and line-item records once, then identify the document type:
+
+```python
+from datetime import date
+from opentradekit import (
+    TradeDocument,
+    TradeLineItem,
+    TradeParty,
+    export_trade_document_csv,
+)
+
+seller = TradeParty("Exporter Ltd", "1 Export Road, Shenzhen", "China")
+buyer = TradeParty("Importer LLC", "10 Main Street, Ashgabat", "Turkmenistan")
+
+invoice = TradeDocument(
+    document_type="commercial_invoice",
+    document_number="INV-2026-001",
+    issue_date=date.today(),
+    seller=seller,
+    buyer=buyer,
+    currency="USD",
+    incoterm_code="CIP",
+    named_place="Ashgabat, Turkmenistan",
+    payment_terms="30% advance, balance before shipment",
+    items=(
+        TradeLineItem(
+            "Industrial pump", quantity="2", unit="pcs",
+            unit_price="1250.00", hs_code="841370",
+            country_of_origin="China", packages=2,
+            net_weight_kg="180", gross_weight_kg="205",
+        ),
+    ),
+)
+
+print(invoice.total_amount)
+export_trade_document_csv(invoice, "commercial_invoice_data.csv")
+```
+
+Use `document_type="proforma_invoice"` for a proforma invoice. For a
+`packing_list`, set each line's unit price to zero; the packing-list model
+reports package counts and weights and deliberately has no invoice total.
+Optional line fields include HS code, country of origin, package count, and
+net/gross weight. Decimal arithmetic is used for quantities, prices, and
+weights.
+
+The Incoterm code must be one of the Incoterms 2020 rules. When supplied, the
+named place is mandatory. The library does not decide the correct Incoterm,
+HS classification, customs value, tax treatment, origin eligibility, or
+documentary requirements for a particular jurisdiction or letter of credit.
+Verify these with the contract, customs broker, bank, and relevant authorities.
+
+CSV export produces structured line-level data, not a formatted or signed
+commercial document. PDF/Excel document layouts, signatures, seals, and
+jurisdiction-specific declarations are not currently generated.
+
 ## CSV import and export
 
 Create a CSV file with these columns:
