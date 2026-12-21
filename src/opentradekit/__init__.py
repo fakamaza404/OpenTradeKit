@@ -17,6 +17,7 @@ from .suppliers import (
     convert_supplier_quote_with_rate,
 )
 from .exchange_rates import ExchangeRate, get_exchange_rate
+from .excel_io import load_supplier_quotes_excel, save_supplier_comparisons_excel
 from .csv_io import (
     load_supplier_quotes_csv,
     load_quote_conversions_csv,
@@ -40,7 +41,9 @@ __all__ = [
     "convert_supplier_quote",
     "convert_supplier_quote_with_rate",
     "load_supplier_quotes_csv",
+    "load_supplier_quotes_excel",
     "load_quote_conversions_csv",
     "save_supplier_comparisons_csv",
+    "save_supplier_comparisons_excel",
     "save_quote_conversions_csv",
 ]
