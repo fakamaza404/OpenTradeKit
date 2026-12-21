@@ -380,15 +380,20 @@ def convert_supplier_quote_decimal(
     source = quote.currency.strip().upper()
     if source == target and rate != 1:
         raise ValueError("exchange_rate must be 1 when source and target currencies match")
+    goods = _as_decimal("goods_cost", quote.goods_cost)
+    freight = _as_decimal("freight", quote.freight)
+    insurance = _as_decimal("insurance", quote.insurance)
+    duty_rate = _as_decimal("duty_rate", quote.duty_rate)
+    other_fees = _as_decimal("other_fees", quote.other_fees)
     try:
         converted = DecimalSupplierQuote(
             supplier=quote.supplier.strip(),
             currency=target,
-            goods_cost=quote.goods_cost * rate,
-            freight=quote.freight * rate,
-            insurance=quote.insurance * rate,
-            duty_rate=quote.duty_rate,
-            other_fees=quote.other_fees * rate,
+            goods_cost=goods * rate,
+            freight=freight * rate,
+            insurance=insurance * rate,
+            duty_rate=duty_rate,
+            other_fees=other_fees * rate,
         )
     except DecimalException as exc:
         raise ValueError("decimal currency conversion exceeded the active decimal context") from exc
