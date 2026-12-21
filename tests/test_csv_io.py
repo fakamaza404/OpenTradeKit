@@ -7,6 +7,9 @@ from opentradekit import (
     compare_suppliers,
     load_supplier_quotes_csv,
     save_supplier_comparisons_csv,
+    ExchangeRate,
+    convert_supplier_quote_with_rate,
+    save_quote_conversions_csv,
 )
 
 
@@ -164,3 +167,47 @@ def test_row_with_missing_values_is_rejected_with_row_number(tmp_path):
 
     with pytest.raises(ValueError, match="row 2"):
         load_supplier_quotes_csv(file_path)
+
+
+
+def test_save_quote_conversions_csv_preserves_rate_provenance(tmp_path):
+    from datetime import date, datetime, timezone
+
+    quote = SupplierQuote(
+        "Supplier A", "USD", 1000, freight=100, insurance=10,
+        duty_rate=0.05, other_fees=20,
+    )
+    rate = ExchangeRate(
+        base_currency="USD",
+        quote_currency="CNY",
+        rate=7.1,
+        rate_date=date(2026, 12, 18),
+        fetched_at=datetime(2026, 12, 21, 8, 30, tzinfo=timezone.utc),
+        source="Frankfurter",
+    )
+    record = convert_supplier_quote_with_rate(quote, exchange_rate=rate)
+    file_path = tmp_path / "conversions.csv"
+
+    save_quote_conversions_csv([record], file_path)
+
+    with file_path.open(encoding="utf-8", newline="") as csv_file:
+        rows = list(csv.DictReader(csv_file))
+
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["supplier"] == "Supplier A"
+    assert row["source_currency"] == "USD"
+    assert row["target_currency"] == "CNY"
+    assert float(row["original_goods_cost"]) == 1000
+    assert float(row["converted_goods_cost"]) == 7100
+    assert float(row["exchange_rate"]) == 7.1
+    assert row["rate_date"] == "2026-12-18"
+    assert row["rate_fetched_at"] == "2026-12-21T08:30:00+00:00"
+    assert row["rate_source"] == "Frankfurter"
+
+
+def test_save_quote_conversions_csv_rejects_invalid_items(tmp_path):
+    file_path = tmp_path / "conversions.csv"
+
+    with pytest.raises(ValueError, match="SupplierQuoteConversion"):
+        save_quote_conversions_csv([object()], file_path)
