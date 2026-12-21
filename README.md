@@ -173,6 +173,27 @@ results = compare_suppliers(quotes)
 save_supplier_comparisons_csv(results, "comparison_results.csv")
 ```
 
+### Export conversion history
+
+You can export auditable conversion records to CSV, including the original and converted amounts, exchange rate, provider observation date, retrieval timestamp, and source:
+
+```python
+from opentradekit import (
+    SupplierQuote,
+    convert_supplier_quote_with_rate,
+    get_exchange_rate,
+    save_quote_conversions_csv,
+)
+
+quote = SupplierQuote("Supplier A", "USD", goods_cost=1000, freight=100)
+rate = get_exchange_rate("USD", "CNY")
+record = convert_supplier_quote_with_rate(quote, exchange_rate=rate)
+
+save_quote_conversions_csv([record], "conversion_history.csv")
+```
+
+The CSV is intended as an exportable audit trail. It does not replace the original supplier invoice or official customs and accounting records.
+
 ## Contributing
 
 Issues and pull requests are welcome. Please include tests for bug fixes and new calculations. See [CONTRIBUTING.md](CONTRIBUTING.md).
