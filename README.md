@@ -18,6 +18,8 @@ A small, open-source Python toolkit for transparent import-cost and trade-margin
 Requires Python 3.10+.
 
 ```bash
+git clone https://github.com/fakamaza404/OpenTradeKit.git
+cd OpenTradeKit
 python -m pip install -e .
 python -m pip install -e ".[test]"
 python -m pytest
@@ -169,7 +171,6 @@ print(record.converted_quote)
 print(record.exchange_rate.rate)
 print(record.exchange_rate.rate_date)
 print(record.exchange_rate.source)
-```
 ```
 
 The same function supports pairs such as `USD/TRY`, `CNY/USD`, and `TRY/EUR`, subject to provider coverage. It returns an `ExchangeRate` containing the currency pair, rate, observation date, retrieval timestamp, and source. Network failures and invalid provider responses raise `RuntimeError`; invalid arguments raise `ValueError`.
