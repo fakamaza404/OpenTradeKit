@@ -1,6 +1,7 @@
 """Core calculations for landed cost and gross margin."""
 
 from dataclasses import dataclass
+from decimal import Decimal, DecimalException, InvalidOperation
 from math import isfinite
 
 
@@ -83,7 +84,6 @@ def calculate_margin(*, cost: float, selling_price: float) -> Margin:
 
 
 # Decimal APIs are additive: existing float-based functions remain unchanged.
-from decimal import Decimal, DecimalException, InvalidOperation
 
 
 @dataclass(frozen=True)
