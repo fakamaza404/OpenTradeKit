@@ -22,7 +22,10 @@ classifiers = [
   "Topic :: Office/Business :: Financial",
 ]
 
-[project.scripts]\nopentradekit = "opentradekit.cli:main"\n\n[project.urls]
+[project.scripts]
+opentradekit = "opentradekit.cli:main"
+
+[project.urls]
 Homepage = "https://github.com/fakamaza404/OpenTradeKit"
 Repository = "https://github.com/fakamaza404/OpenTradeKit"
 Issues = "https://github.com/fakamaza404/OpenTradeKit/issues"
