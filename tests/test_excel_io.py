@@ -289,6 +289,7 @@ from opentradekit import (
     TradeLineItem,
     TradeParty,
     save_trade_document_excel,
+    load_trade_document_excel,
 )
 
 
@@ -342,3 +343,43 @@ def test_trade_document_excel_packing_list_has_weights_and_no_price(tmp_path):
 def test_trade_document_excel_rejects_non_document(tmp_path):
     with pytest.raises(ValueError, match="TradeDocument"):
         save_trade_document_excel(object(), tmp_path / "invalid.xlsx")
+
+
+def test_trade_document_excel_round_trip_invoice(tmp_path):
+    original = _sample_document()
+    path = tmp_path / "invoice_roundtrip.xlsx"
+    save_trade_document_excel(original, path)
+    restored = load_trade_document_excel(path)
+    assert restored == original
+
+
+def test_trade_document_excel_round_trip_packing_list(tmp_path):
+    original = _sample_document("packing_list")
+    path = tmp_path / "packing_roundtrip.xlsx"
+    save_trade_document_excel(original, path)
+    restored = load_trade_document_excel(path)
+    assert restored == original
+
+
+def test_trade_document_excel_import_rejects_modified_line_total(tmp_path):
+    path = tmp_path / "tampered_invoice.xlsx"
+    save_trade_document_excel(_sample_document(), path)
+    workbook = openpyxl.load_workbook(path)
+    sheet = workbook["Commercial Invoice"]
+    sheet["F14"] = 999
+    workbook.save(path)
+    workbook.close()
+
+    with pytest.raises(ValueError, match="line total"):
+        load_trade_document_excel(path)
+
+
+def test_trade_document_excel_import_requires_opentradekit_layout(tmp_path):
+    path = tmp_path / "other.xlsx"
+    workbook = openpyxl.Workbook()
+    workbook.active["A1"] = "Invoice"
+    workbook.save(path)
+    workbook.close()
+
+    with pytest.raises(ValueError, match="recognized OpenTradeKit"):
+        load_trade_document_excel(path)
