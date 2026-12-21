@@ -79,10 +79,10 @@ def convert_supplier_quote(
     source_currency = quote.currency.strip().upper()
     target = target_currency.strip().upper()
 
-    if not source_currency:
-        raise ValueError("source currency must not be empty")
-    if not target:
-        raise ValueError("target currency must not be empty")
+    if not source_currency or len(source_currency) != 3 or not source_currency.isascii() or not source_currency.isalpha():
+        raise ValueError("source currency must be a three-letter ASCII currency code")
+    if not target or len(target) != 3 or not target.isascii() or not target.isalpha():
+        raise ValueError("target_currency must be a three-letter ASCII currency code")
 
     try:
         rate = float(exchange_rate)
@@ -105,7 +105,7 @@ def convert_supplier_quote(
         other_fees=quote.other_fees,
     )
 
-    return SupplierQuote(
+    converted = SupplierQuote(
         supplier=quote.supplier,
         currency=target,
         goods_cost=float(quote.goods_cost) * rate,
@@ -114,6 +114,15 @@ def convert_supplier_quote(
         duty_rate=quote.duty_rate,
         other_fees=float(quote.other_fees) * rate,
     )
+    # Multiplication can overflow even when both inputs are finite.
+    calculate_landed_cost(
+        goods_cost=converted.goods_cost,
+        freight=converted.freight,
+        insurance=converted.insurance,
+        duty_rate=converted.duty_rate,
+        other_fees=converted.other_fees,
+    )
+    return converted
 
 
 def convert_supplier_quote_with_rate(
