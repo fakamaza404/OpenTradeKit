@@ -65,7 +65,7 @@ def test_trade_document_json_rejects_unsupported_schema_version(tmp_path, docume
 def test_trade_document_json_rejects_tampered_line_total(tmp_path, document):
     path = tmp_path / "tampered.json"
     export_trade_document_json(document, path)
-    content = path.read_text(encoding="utf-8").replace('"line_total": "313.750"', '"line_total": "999.00"')
+    content = path.read_text(encoding="utf-8").replace('"line_total": "313.75000"', '"line_total": "999.00"')
     path.write_text(content, encoding="utf-8")
 
     with pytest.raises(ValueError, match="line_total"):
