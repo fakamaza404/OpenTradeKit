@@ -12,6 +12,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QStandardPaths
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
+    QDialog,
+    QDialogButtonBox,
     QComboBox,
     QFileDialog,
     QFormLayout,
@@ -952,6 +954,10 @@ class MainWindow(QMainWindow):
         load_calculation.clicked.connect(self._load_selected_calculation)
         delete_calculation = QPushButton("Delete selected calculation")
         delete_calculation.clicked.connect(self._delete_selected_calculation)
+        edit_quote = QPushButton("Edit selected supplier quote")
+        edit_quote.clicked.connect(self._edit_selected_supplier_quote)
+        delete_quote = QPushButton("Delete selected supplier quote")
+        delete_quote.clicked.connect(self._delete_selected_supplier_quote)
         export_csv = QPushButton("Export history CSV")
         export_csv.clicked.connect(lambda: self._export_history("csv"))
         export_excel = QPushButton("Export history Excel")
@@ -960,6 +966,8 @@ class MainWindow(QMainWindow):
         actions.addWidget(details)
         actions.addWidget(load_calculation)
         actions.addWidget(delete_calculation)
+        actions.addWidget(edit_quote)
+        actions.addWidget(delete_quote)
         actions.addWidget(export_csv)
         actions.addWidget(export_excel)
         actions.addStretch()
@@ -1038,6 +1046,87 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "History export failed", str(exc))
             return
         QMessageBox.information(self, "History exported", f"Exported {len(records)} matching record(s) to:\n{destination}")
+
+    def _selected_history_record(self):
+        row = self.history_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "Select a record", "Select a history record first.")
+            return None
+        item = self.history_table.item(row, 0)
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def _edit_selected_supplier_quote(self) -> None:
+        record = self._selected_history_record()
+        if not record:
+            return
+        if record.get("kind") != "quote":
+            QMessageBox.information(self, "Cannot edit record", "Select a supplier quote to edit.")
+            return
+        data = record["data"]
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"Edit supplier quote #{data['id']}")
+        form = QFormLayout(dialog)
+        supplier = QLineEdit(str(data["supplier"]))
+        currency = QLineEdit(str(data["currency"]))
+        currency.setMaxLength(3)
+        goods = money_input(float(data["goods_cost"]))
+        freight = money_input(float(data["freight"]))
+        insurance = money_input(float(data["insurance"]))
+        duty = QDoubleSpinBox()
+        duty.setRange(0, 100)
+        duty.setDecimals(3)
+        duty.setSuffix(" %")
+        duty.setValue(float(data["duty_rate"]) * 100)
+        other = money_input(float(data["other_fees"]))
+        form.addRow("Supplier", supplier)
+        form.addRow("Currency", currency)
+        form.addRow("Goods cost", goods)
+        form.addRow("Freight", freight)
+        form.addRow("Insurance", insurance)
+        form.addRow("Duty rate", duty)
+        form.addRow("Other fees", other)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            self.store.update_supplier_quote(
+                int(data["id"]), supplier=supplier.text(), currency=currency.text(),
+                goods_cost=str(goods.value()), freight=str(freight.value()),
+                insurance=str(insurance.value()), duty_rate=str(duty.value() / 100),
+                other_fees=str(other.value()),
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "Cannot update supplier quote", str(exc))
+            return
+        self._refresh_history()
+        QMessageBox.information(self, "Supplier quote updated", f"Supplier quote #{data['id']} was updated.")
+
+    def _delete_selected_supplier_quote(self) -> None:
+        record = self._selected_history_record()
+        if not record:
+            return
+        if record.get("kind") != "quote":
+            QMessageBox.information(self, "Cannot delete record", "Select a supplier quote to delete.")
+            return
+        quote_id = int(record["data"]["id"])
+        answer = QMessageBox.question(
+            self, "Delete supplier quote?",
+            f"Delete supplier quote #{quote_id}? This cannot be undone.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.store.delete_supplier_quote(quote_id)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Cannot delete supplier quote", str(exc))
+            return
+        self._refresh_history()
+        QMessageBox.information(self, "Supplier quote deleted", f"Supplier quote #{quote_id} was deleted.")
 
     def _load_selected_calculation(self) -> None:
         row = self.history_table.currentRow()
