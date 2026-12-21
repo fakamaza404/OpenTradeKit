@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+import pytest
+
 from opentradekit.database import LocalStore
 from opentradekit.suppliers import DecimalSupplierQuote
 
