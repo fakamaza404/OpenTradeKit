@@ -1,0 +1,121 @@
+import json
+from datetime import date, datetime, timezone
+from urllib.error import URLError
+
+import pytest
+
+from opentradekit import get_exchange_rate
+import opentradekit.exchange_rates as exchange_rates
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self):
+        return json.dumps(self.payload).encode("utf-8")
+
+
+def test_get_exchange_rate_returns_dated_rate(monkeypatch):
+    def fake_urlopen(request, timeout):
+        assert request.full_url.endswith("/rate/usd/cny")
+        assert timeout == 4
+        return FakeResponse(
+            {"date": "2026-12-18", "base": "USD", "quote": "CNY", "rate": 7.1}
+        )
+
+    monkeypatch.setattr(exchange_rates, "urlopen", fake_urlopen)
+
+    result = get_exchange_rate(" usd ", "cny", timeout=4)
+
+    assert result.base_currency == "USD"
+    assert result.quote_currency == "CNY"
+    assert result.rate == 7.1
+    assert result.rate_date == date(2026, 12, 18)
+    assert result.fetched_at.tzinfo == timezone.utc
+    assert result.source == "Frankfurter"
+
+
+def test_get_exchange_rate_supports_try(monkeypatch):
+    def fake_urlopen(request, timeout):
+        assert request.full_url.endswith("/rate/usd/try")
+        return FakeResponse(
+            {"date": "2026-12-18", "base": "USD", "quote": "TRY", "rate": 42.5}
+        )
+
+    monkeypatch.setattr(exchange_rates, "urlopen", fake_urlopen)
+
+    result = get_exchange_rate("USD", "TRY")
+
+    assert result.rate == 42.5
+    assert result.quote_currency == "TRY"
+
+
+def test_same_currency_returns_one_without_network(monkeypatch):
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("network should not be called")
+
+    monkeypatch.setattr(exchange_rates, "urlopen", fail_if_called)
+
+    result = get_exchange_rate("usd", "USD")
+
+    assert result.rate == 1
+    assert result.rate_date == datetime.now(timezone.utc).date()
+    assert result.source == "Identity (no external rate)"
+
+
+@pytest.mark.parametrize(
+    ("base", "quote"),
+    [("", "USD"), ("USD", ""), (None, "USD"), ("USD", None)],
+)
+def test_currency_codes_must_be_non_empty_strings(base, quote):
+    with pytest.raises(ValueError):
+        get_exchange_rate(base, quote)
+
+
+@pytest.mark.parametrize("timeout", [0, -1, float("inf"), float("nan"), "bad"])
+def test_timeout_must_be_positive_and_finite(timeout):
+    with pytest.raises(ValueError, match="timeout"):
+        get_exchange_rate("USD", "EUR", timeout=timeout)
+
+
+def test_network_errors_are_reported(monkeypatch):
+    def fail(*args, **kwargs):
+        raise URLError("offline")
+
+    monkeypatch.setattr(exchange_rates, "urlopen", fail)
+
+    with pytest.raises(RuntimeError, match="could not retrieve"):
+        get_exchange_rate("USD", "EUR")
+
+
+def test_mismatched_currency_pair_is_rejected(monkeypatch):
+    monkeypatch.setattr(
+        exchange_rates,
+        "urlopen",
+        lambda *args, **kwargs: FakeResponse(
+            {"date": "2026-12-18", "base": "EUR", "quote": "CNY", "rate": 7.1}
+        ),
+    )
+
+    with pytest.raises(RuntimeError, match="different currency pair"):
+        get_exchange_rate("USD", "CNY")
+
+
+def test_invalid_rate_is_rejected(monkeypatch):
+    monkeypatch.setattr(
+        exchange_rates,
+        "urlopen",
+        lambda *args, **kwargs: FakeResponse(
+            {"date": "2026-12-18", "base": "USD", "quote": "CNY", "rate": "nan"}
+        ),
+    )
+
+    with pytest.raises(RuntimeError, match="invalid rate"):
+        get_exchange_rate("USD", "CNY")
