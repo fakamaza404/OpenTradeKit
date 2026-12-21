@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QMainWindow,
+    QInputDialog,
     QMessageBox,
     QPushButton,
     QStackedWidget,
@@ -109,9 +110,7 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self._placeholder_page(
             "Incoterms 2020", "Browse the 11 Incoterms rules and their responsibilities."
         ))
-        self.pages.addWidget(self._placeholder_page(
-            "Settings", "Application preferences and local data settings."
-        ))
+        self.pages.addWidget(self._settings_page())
         root_layout.addWidget(self.pages, 1)
         self.setCentralWidget(root)
         self.navigation.currentRowChanged.connect(self.pages.setCurrentIndex)
@@ -341,6 +340,83 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Export complete", "Trade document data was exported.")
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Export failed", str(exc))
+
+    def _settings_page(self) -> QWidget:
+        page, layout = self._page_shell("Trade Projects", "Organise calculations and supplier quotes by project.")
+        card, card_layout = panel()
+        self.project_table = QTableWidget(0, 3)
+        self.project_table.setHorizontalHeaderLabels(["Project", "Description", "Created (UTC)"])
+        self.project_table.verticalHeader().setVisible(False)
+        card_layout.addWidget(self.project_table)
+        buttons = QHBoxLayout()
+        for label, handler in (("New project", self._create_project), ("Edit project", self._edit_project), ("Delete project", self._delete_project)):
+            button = QPushButton(label)
+            button.clicked.connect(handler)
+            buttons.addWidget(button)
+        card_layout.addLayout(buttons)
+        layout.addWidget(card)
+        layout.addStretch()
+        self._refresh_projects()
+        return page
+
+    def _refresh_projects(self) -> None:
+        if not hasattr(self, "project_table"):
+            return
+        projects = self.store.list_projects()
+        self.project_table.setRowCount(len(projects))
+        for row, project in enumerate(projects):
+            for col, key in enumerate(("name", "description", "created_at")):
+                item = QTableWidgetItem(str(project[key]))
+                item.setData(Qt.ItemDataRole.UserRole, project["id"])
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.project_table.setItem(row, col, item)
+
+    def _selected_project_record(self):
+        row = self.project_table.currentRow()
+        if row < 0 or self.project_table.item(row, 0) is None:
+            return None
+        project_id = int(self.project_table.item(row, 0).data(Qt.ItemDataRole.UserRole))
+        return next((p for p in self.store.list_projects() if p["id"] == project_id), None)
+
+    def _create_project(self) -> None:
+        name, ok = QInputDialog.getText(self, "New project", "Project name:")
+        if not ok:
+            return
+        description, ok = QInputDialog.getText(self, "New project", "Description (optional):")
+        if not ok:
+            return
+        try:
+            self.store.create_project(name, description)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Cannot create project", str(exc))
+        self._refresh_projects()
+
+    def _edit_project(self) -> None:
+        project = self._selected_project_record()
+        if project is None:
+            QMessageBox.information(self, "Select project", "Select a project first.")
+            return
+        name, ok = QInputDialog.getText(self, "Edit project", "Name:", text=str(project["name"]))
+        if not ok:
+            return
+        description, ok = QInputDialog.getText(self, "Edit project", "Description:", text=str(project["description"]))
+        if not ok:
+            return
+        try:
+            self.store.rename_project(int(project["id"]), name, description)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Cannot update project", str(exc))
+        self._refresh_projects()
+
+    def _delete_project(self) -> None:
+        project = self._selected_project_record()
+        if project is None:
+            QMessageBox.information(self, "Select project", "Select a project first.")
+            return
+        answer = QMessageBox.question(self, "Delete project", "Delete this project? Existing calculations and quotes will be kept without a project.")
+        if answer == QMessageBox.StandardButton.Yes:
+            self.store.delete_project(int(project["id"]))
+            self._refresh_projects()
 
     def _landed_cost_page(self) -> QWidget:
         page, layout = self._page_shell(
