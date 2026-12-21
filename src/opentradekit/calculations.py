@@ -80,3 +80,114 @@ def calculate_margin(*, cost: float, selling_price: float) -> Margin:
     if base_cost and not isfinite(markup_percent):
         raise ValueError("calculated markup must be finite")
     return Margin(base_cost, price, profit, margin_percent, markup_percent)
+
+
+# Decimal APIs are additive: existing float-based functions remain unchanged.
+from decimal import Decimal, InvalidOperation
+
+
+@dataclass(frozen=True)
+class DecimalLandedCost:
+    """Landed-cost components calculated with Decimal arithmetic."""
+
+    goods_cost: Decimal
+    freight: Decimal
+    insurance: Decimal
+    duty: Decimal
+    other_fees: Decimal
+
+    @property
+    def total(self) -> Decimal:
+        return (
+            self.goods_cost
+            + self.freight
+            + self.insurance
+            + self.duty
+            + self.other_fees
+        )
+
+
+@dataclass(frozen=True)
+class DecimalMargin:
+    """Gross-profit and margin metrics calculated with Decimal arithmetic."""
+
+    cost: Decimal
+    selling_price: Decimal
+    gross_profit: Decimal
+    gross_margin_percent: Decimal
+    markup_percent: Decimal
+
+
+def _decimal_non_negative(name: str, value: object) -> Decimal:
+    """Convert through str to avoid importing binary float artifacts."""
+    try:
+        number = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a decimal number") from exc
+    if not number.is_finite() or number < 0:
+        raise ValueError(f"{name} must be a finite, non-negative decimal")
+    return number
+
+
+def calculate_landed_cost_decimal(
+    *,
+    goods_cost: Decimal | str | int,
+    freight: Decimal | str | int = 0,
+    insurance: Decimal | str | int = 0,
+    duty_rate: Decimal | str | int = 0,
+    other_fees: Decimal | str | int = 0,
+) -> DecimalLandedCost:
+    """Calculate landed cost using Decimal without applying currency rounding.
+
+    Duty is applied to goods + freight + insurance. This is a simplified,
+    configurable model; users must confirm the correct customs duty base.
+    Inputs supplied as floats are converted through their string form, but
+    strings or Decimal values are recommended for exact decimal input.
+    """
+    goods = _decimal_non_negative("goods_cost", goods_cost)
+    shipping = _decimal_non_negative("freight", freight)
+    cover = _decimal_non_negative("insurance", insurance)
+    fees = _decimal_non_negative("other_fees", other_fees)
+    rate = _decimal_non_negative("duty_rate", duty_rate)
+    if rate > 1:
+        raise ValueError("duty_rate must be between 0 and 1 (for example, '0.05' for 5%)")
+    try:
+        duty = (goods + shipping + cover) * rate
+        result = DecimalLandedCost(goods, shipping, cover, duty, fees)
+        total = result.total
+    except Exception as exc:
+        raise ValueError("decimal landed-cost calculation exceeded the active decimal context") from exc
+    if not duty.is_finite() or not total.is_finite():
+        raise ValueError("calculated duty and total landed cost must be finite")
+    return result
+
+
+def calculate_margin_decimal(
+    *,
+    cost: Decimal | str | int,
+    selling_price: Decimal | str | int,
+) -> DecimalMargin:
+    """Calculate gross profit, margin, and markup using Decimal arithmetic.
+
+    No currency rounding is applied. Division precision follows the active
+    Decimal context (28 significant digits by default in standard Python).
+    """
+    base_cost = _decimal_non_negative("cost", cost)
+    price = _decimal_non_negative("selling_price", selling_price)
+    if price == 0:
+        raise ValueError("selling_price must be greater than zero")
+    try:
+        profit = price - base_cost
+        margin_percent = (profit / price) * Decimal("100")
+        markup_percent = (
+            (profit / base_cost) * Decimal("100")
+            if base_cost
+            else Decimal("Infinity")
+        )
+    except Exception as exc:
+        raise ValueError("decimal margin calculation exceeded the active decimal context") from exc
+    if not profit.is_finite() or not margin_percent.is_finite():
+        raise ValueError("calculated profit and margin must be finite")
+    if base_cost and not markup_percent.is_finite():
+        raise ValueError("calculated markup must be finite")
+    return DecimalMargin(base_cost, price, profit, margin_percent, markup_percent)
