@@ -185,3 +185,35 @@ def test_common_currency_comparison_preserves_original_quote_and_rate():
     assert result.conversion.exchange_rate is rate
     assert result.conversion.converted_quote.goods_cost == pytest.approx(720)
     assert result.landed_cost.total == pytest.approx(756)
+
+
+
+@pytest.mark.parametrize("currency", ["US", "US D", "123", "€UR", ""])
+def test_currency_conversion_rejects_malformed_currency_codes(currency):
+    with pytest.raises(ValueError, match="currency code"):
+        from opentradekit import convert_supplier_quote
+        convert_supplier_quote(
+            SupplierQuote("A", "USD", 100),
+            target_currency=currency,
+            exchange_rate=1.2,
+        )
+
+
+def test_currency_conversion_rejects_malformed_source_currency():
+    from opentradekit import convert_supplier_quote
+    with pytest.raises(ValueError, match="source currency"):
+        convert_supplier_quote(
+            SupplierQuote("A", "US D", 100),
+            target_currency="CNY",
+            exchange_rate=7.2,
+        )
+
+
+def test_currency_conversion_rejects_overflowed_amounts():
+    from opentradekit import convert_supplier_quote
+    with pytest.raises(ValueError, match="finite"):
+        convert_supplier_quote(
+            SupplierQuote("A", "USD", 1e308),
+            target_currency="CNY",
+            exchange_rate=10,
+        )
