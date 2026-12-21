@@ -682,6 +682,7 @@ for macOS and Windows. Current screens include:
 - Trade-project management and project links for calculations and supplier quotes.
 - Versioned JSON export/import of a complete project, including its calculations and supplier quotes.
 - Searchable calculation and supplier-quote history with filtered CSV and Excel export.
+- Edit and delete saved supplier quotes from the history view; edits preserve the original date and project association.
 - SQLite database backup/restore, with validation and an automatic safety backup before restore.
 - Trade-document entry for commercial invoices, proforma invoices, and packing lists.
 - Trade-document export to PDF, CSV, and JSON.
