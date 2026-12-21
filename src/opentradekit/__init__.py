@@ -27,6 +27,12 @@ from .suppliers import (
     convert_supplier_quote_with_rate,
 )
 from .exchange_rates import ExchangeRate, get_exchange_rate
+from .shipment import (
+    ShipmentCharge,
+    ShipmentLine,
+    ShipmentLineAllocation,
+    allocate_shipment_charges,
+)
 from .excel_io import (
     load_supplier_quotes_excel,
     save_supplier_comparisons_excel,
@@ -41,6 +47,10 @@ from .csv_io import (
 
 __all__ = [
     "ExchangeRate",
+    "ShipmentCharge",
+    "ShipmentLine",
+    "ShipmentLineAllocation",
+    "allocate_shipment_charges",
     "DecimalLandedCost",
     "DecimalMargin",
     "DecimalSupplierComparison",
