@@ -87,3 +87,23 @@ def test_conversion_rejects_negative_costs():
             target_currency="EUR",
             exchange_rate=0.9,
         )
+
+
+@pytest.mark.parametrize(
+    ("target_currency", "exchange_rate"),
+    [("CNY", 7.2), ("TRY", 32.0)],
+)
+def test_conversion_supports_additional_currency_codes(
+    target_currency,
+    exchange_rate,
+):
+    quote = SupplierQuote("Supplier A", "USD", 100)
+
+    converted = convert_supplier_quote(
+        quote,
+        target_currency=target_currency,
+        exchange_rate=exchange_rate,
+    )
+
+    assert converted.currency == target_currency
+    assert converted.goods_cost == 100 * exchange_rate
