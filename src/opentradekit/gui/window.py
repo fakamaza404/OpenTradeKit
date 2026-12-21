@@ -341,6 +341,12 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Export failed", str(exc))
 
+    def _fill_project_selector(self, selector: QComboBox) -> None:
+        selector.clear()
+        selector.addItem("No project", None)
+        for project in self.store.list_projects():
+            selector.addItem(str(project["name"]), int(project["id"]))
+
     def _settings_page(self) -> QWidget:
         page, layout = self._page_shell("Trade Projects", "Organise calculations and supplier quotes by project.")
         card, card_layout = panel()
@@ -436,6 +442,9 @@ class MainWindow(QMainWindow):
         self.duty.setSuffix(" %")
         self.other_fees = money_input()
         self.currency = QLineEdit("USD")
+        self.cost_project = QComboBox()
+        self._fill_project_selector(self.cost_project)
+        form.addRow("Trade project", self.cost_project)
         self.currency.setMaxLength(3)
         form.addRow("Goods value", self.goods)
         form.addRow("Freight", self.freight)
@@ -478,7 +487,7 @@ class MainWindow(QMainWindow):
 
         self.cost_result.setText(f"{result.total:,.2f} {currency}")
         inputs = {"goods_cost": str(self.goods.value()), "freight": str(self.freight.value()), "insurance": str(self.insurance.value()), "duty_rate": str(self.duty.value() / 100), "other_fees": str(self.other_fees.value())}
-        self.store.save_calculation(currency=currency, inputs=inputs, total=str(result.total))
+        self.store.save_calculation(currency=currency, inputs=inputs, total=str(result.total), project_id=self.cost_project.currentData())
         self._refresh_history()
         self.cost_breakdown.setText(
             f"Goods {result.goods_cost:,.2f}  •  Freight {result.freight:,.2f}  •  "
@@ -492,6 +501,10 @@ class MainWindow(QMainWindow):
             "Compare supplier offers in one currency. Import CSV or Excel quotes, then rank them by landed cost.",
         )
         card, card_layout = panel()
+        self.supplier_project = QComboBox()
+        self._fill_project_selector(self.supplier_project)
+        card_layout.addWidget(QLabel("Trade project"))
+        card_layout.addWidget(self.supplier_project)
         self.supplier_table = QTableWidget(3, 7)
         self.supplier_table.setHorizontalHeaderLabels([
             "Supplier", "Currency", "Goods", "Freight", "Insurance", "Duty %", "Other fees",
@@ -568,7 +581,7 @@ class MainWindow(QMainWindow):
             self.supplier_fields = []
             for row in range(self.supplier_table.rowCount()):
                 self._add_supplier_row(row, quotes[row] if row < len(quotes) else None)
-            self.store.save_supplier_quotes(quotes)
+            self.store.save_supplier_quotes(quotes, project_id=self.supplier_project.currentData())
             QMessageBox.information(self, "Import complete", f"Imported and saved {len(quotes)} supplier quote(s).")
         except (ValueError, OSError, ImportError) as exc:
             QMessageBox.warning(self, "Import failed", str(exc))
