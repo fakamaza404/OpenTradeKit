@@ -119,3 +119,57 @@ def test_invalid_rate_is_rejected(monkeypatch):
 
     with pytest.raises(RuntimeError, match="invalid rate"):
         get_exchange_rate("USD", "CNY")
+
+
+def test_conversion_record_preserves_original_quote_and_rate():
+    from opentradekit import (
+        SupplierQuote,
+        convert_supplier_quote_with_rate,
+    )
+
+    quote = SupplierQuote("Supplier A", "USD", 1000, freight=50)
+    rate = exchange_rates.ExchangeRate(
+        base_currency="USD",
+        quote_currency="CNY",
+        rate=7.1,
+        rate_date=date(2026, 12, 18),
+        fetched_at=datetime(2026, 12, 21, tzinfo=timezone.utc),
+        source="Test provider",
+    )
+
+    conversion = convert_supplier_quote_with_rate(
+        quote,
+        exchange_rate=rate,
+    )
+
+    assert conversion.original_quote == quote
+    assert conversion.converted_quote.currency == "CNY"
+    assert conversion.converted_quote.goods_cost == 7100
+    assert conversion.converted_quote.freight == 355
+    assert conversion.exchange_rate == rate
+    assert conversion.exchange_rate.rate_date == date(2026, 12, 18)
+
+
+def test_conversion_record_rejects_wrong_base_currency():
+    from opentradekit import SupplierQuote, convert_supplier_quote_with_rate
+
+    quote = SupplierQuote("Supplier A", "EUR", 100)
+    rate = exchange_rates.ExchangeRate(
+        base_currency="USD",
+        quote_currency="CNY",
+        rate=7.1,
+        rate_date=date(2026, 12, 18),
+        fetched_at=datetime(2026, 12, 21, tzinfo=timezone.utc),
+    )
+
+    with pytest.raises(ValueError, match="base currency"):
+        convert_supplier_quote_with_rate(quote, exchange_rate=rate)
+
+
+def test_conversion_record_requires_exchange_rate_object():
+    from opentradekit import SupplierQuote, convert_supplier_quote_with_rate
+
+    quote = SupplierQuote("Supplier A", "USD", 100)
+
+    with pytest.raises(ValueError, match="ExchangeRate"):
+        convert_supplier_quote_with_rate(quote, exchange_rate=7.1)
