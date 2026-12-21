@@ -137,3 +137,44 @@ def test_zero_charge_is_allocated_as_zero():
     )
 
     assert [line.total for line in result] == [Decimal("0"), Decimal("0")]
+
+
+def test_blank_line_identifier_rejected():
+    with pytest.raises(ValueError, match="line_id"):
+        allocate_shipment_charges(
+            [ShipmentLine("   ")],
+            [ShipmentCharge("Freight", "10")],
+        )
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "-0.01", True])
+def test_non_finite_or_negative_line_basis_rejected(value):
+    with pytest.raises(ValueError):
+        allocate_shipment_charges(
+            [ShipmentLine("A", weight=value)],
+            [ShipmentCharge("Freight", "10", "weight")],
+        )
+
+
+def test_invalid_charge_record_rejected():
+    with pytest.raises(ValueError, match="ShipmentCharge"):
+        allocate_shipment_charges([ShipmentLine("A")], ["Freight"])
+
+
+def test_blank_charge_description_rejected():
+    with pytest.raises(ValueError, match="description"):
+        allocate_shipment_charges(
+            [ShipmentLine("A", goods_value="1")],
+            [ShipmentCharge("   ", "10", "value")],
+        )
+
+
+def test_no_charges_returns_zero_allocations_for_each_line():
+    result = allocate_shipment_charges(
+        [ShipmentLine("A"), ShipmentLine("B")],
+        [],
+    )
+
+    assert [line.line_id for line in result] == ["A", "B"]
+    assert [line.allocations for line in result] == [(), ()]
+    assert [line.total for line in result] == [Decimal("0"), Decimal("0")]
