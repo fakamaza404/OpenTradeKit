@@ -44,6 +44,7 @@ from .excel_io import (
     load_supplier_quotes_excel,
     save_supplier_comparisons_excel,
     save_normalized_supplier_comparisons_excel,
+    save_trade_document_excel,
 )
 from .csv_io import (
     load_supplier_quotes_csv,
@@ -94,5 +95,6 @@ __all__ = [
     "save_supplier_comparisons_csv",
     "save_supplier_comparisons_excel",
     "save_normalized_supplier_comparisons_excel",
+    "save_trade_document_excel",
     "save_quote_conversions_csv",
 ]
