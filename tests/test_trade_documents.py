@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
@@ -171,3 +171,12 @@ def test_trade_document_csv_rejects_inconsistent_document_header(tmp_path, parti
     path.write_text(content, encoding="utf-8-sig")
     with pytest.raises(ValueError, match="document field document_number"):
         import_trade_document_csv(path)
+
+
+def test_trade_document_rejects_datetime_as_issue_date(parties):
+    seller, buyer = parties
+    with pytest.raises(ValueError, match="date, not a datetime"):
+        TradeDocument(
+            "commercial_invoice", "INV-DATE", datetime(2026, 12, 21, 12, 30),
+            seller, buyer, "USD", (TradeLineItem("Item", 1, "pcs", 1),),
+        )
