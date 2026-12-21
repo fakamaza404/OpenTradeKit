@@ -497,6 +497,15 @@ class MainWindow(QMainWindow):
         data_buttons.addWidget(backup_button)
         data_buttons.addWidget(restore_button)
         data_layout.addLayout(data_buttons)
+
+        project_io_buttons = QHBoxLayout()
+        export_project_button = QPushButton("Export selected project")
+        export_project_button.clicked.connect(self._export_project)
+        import_project_button = QPushButton("Import project")
+        import_project_button.clicked.connect(self._import_project)
+        project_io_buttons.addWidget(export_project_button)
+        project_io_buttons.addWidget(import_project_button)
+        data_layout.addLayout(project_io_buttons)
         layout.addWidget(data_card)
 
         layout.addStretch()
@@ -555,6 +564,42 @@ class MainWindow(QMainWindow):
             self, "Restore complete",
             f"The local database has been restored.\nA backup of the previous database was saved to:\n{safety_backup}",
         )
+
+    def _export_project(self) -> None:
+        project = self._selected_project_record()
+        if project is None:
+            QMessageBox.information(self, "Select project", "Select a project to export first.")
+            return
+        suggested = f"{project['name'].strip().replace(' ', '-')}.opentradekit.json"
+        file_path, _ = QFileDialog.getSaveFileName(
+            self, "Export trade project", suggested, "OpenTradeKit project (*.opentradekit.json *.json)"
+        )
+        if not file_path:
+            return
+        destination = Path(file_path)
+        if destination.suffix.lower() != ".json":
+            destination = destination.with_suffix(".opentradekit.json")
+        try:
+            self.store.export_project(int(project["id"]), destination)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Project export failed", str(exc))
+            return
+        QMessageBox.information(self, "Project exported", f"Project and related records saved to:\\n{destination}")
+
+    def _import_project(self) -> None:
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "Import trade project", "", "OpenTradeKit project (*.json);;All files (*)"
+        )
+        if not file_path:
+            return
+        try:
+            self.store.import_project(file_path)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            QMessageBox.warning(self, "Project import failed", str(exc))
+            return
+        self._refresh_projects()
+        self._refresh_history()
+        QMessageBox.information(self, "Project imported", "Project, calculations and supplier quotes were imported.")
 
     def _refresh_project_selectors(self) -> None:
         for selector_name in ("cost_project", "supplier_project"):
