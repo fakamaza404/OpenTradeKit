@@ -284,6 +284,40 @@ any Decimal division remainder is assigned to the final input line so that
 each charge is fully allocated. The allocation output is a cost-distribution
 result, not a customs valuation ruling.
 
+## Incoterms 2020 reference
+
+OpenTradeKit includes reference profiles for all 11 Incoterms 2020 rules. Use
+`get_incoterm` to inspect one rule or `list_incoterms` to list all rules or
+filter by transport mode:
+
+```python
+from opentradekit import get_incoterm, list_incoterms
+
+rule = get_incoterm("CIP")
+print(rule.name)
+print(rule.delivery_point)
+print(rule.risk_transfer)
+print(rule.seller_must_arrange_insurance)
+
+sea_rules = list_incoterms(transport="sea")  # FAS, FOB, CFR, CIF
+```
+
+`transport="any"` returns the seven rules suitable for any mode of transport;
+`transport="sea"` returns the four sea and inland-waterway rules. Rule
+profiles summarize delivery and risk-transfer events, who arranges main
+carriage and export/import clearance, seller insurance obligations, and
+destination unloading responsibility.
+
+These profiles are an informational reference based on Incoterms 2020, not
+a substitute for the ICC rules, the sales contract, or legal advice. Always
+state the exact named place or port and the version (for example,
+`FCA Shanghai, Incoterms 2020`) in the contract. A rule's named destination
+does not necessarily identify the point where risk transfers: under CPT,
+CIP, CFR, and CIF, the seller may pay carriage to the destination while risk
+transfers earlier. Incoterms do not determine transfer of ownership, payment
+terms, product specifications, or remedies for breach. Confirm details against
+the official ICC publication and the transaction's actual contract.
+
 ## CSV import and export
 
 Create a CSV file with these columns:
