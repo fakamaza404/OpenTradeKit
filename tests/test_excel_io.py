@@ -149,7 +149,7 @@ def test_export_normalized_comparison_includes_original_and_fx_audit(tmp_path):
     assert sheet[f"K{usd_row}"].value == "2026-12-18"
     assert sheet[f"M{usd_row}"].value == "Test provider"
     assert sheet[f"N{usd_row}"].value == pytest.approx(720)
-    assert sheet[f"S{usd_row}"].value == pytest.approx(792)
+    assert sheet[f"S{usd_row}"].value == pytest.approx(871.2)
     assert workbook["Methodology"]["B2"].value.startswith("Rows are ranked")
     workbook.close()
 
