@@ -25,9 +25,9 @@ The next milestone is a dependable first public release candidate.
 - [x] Trade-document data model and CSV/Excel/PDF workflows.
 - [x] Initial CLI and packaging configuration.
 - [x] CI matrix and package build validation.
-- [ ] End-to-end integration tests covering complete supplier and document workflows.
-- [ ] API and CLI reference documentation with realistic, copy-paste examples.
-- [ ] Review validation, error messages, and optional-dependency behavior across supported Python versions.
+- [x] End-to-end integration tests covering complete supplier and document workflows.
+- [x] API and CLI reference documentation with realistic, copy-paste examples.
+- [x] Review validation, error messages, and optional-dependency behavior across supported Python versions.
 - [ ] Final release checklist, versioning, and release notes.
 
 ## Post-MVP priorities
