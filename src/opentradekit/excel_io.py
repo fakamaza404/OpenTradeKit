@@ -472,3 +472,170 @@ def save_trade_document_excel(document, file_path: str | Path) -> None:
 
     workbook.save(file_path)
     workbook.close()
+
+
+def load_trade_document_excel(
+    file_path: str | Path,
+    *,
+    sheet_name: str | None = None,
+):
+    """Load a trade document workbook produced by save_trade_document_excel.
+
+    The importer reads the documented OpenTradeKit worksheet layout and
+    validates line numbering, required metadata, and invoice line totals.
+    It does not import arbitrary third-party invoice templates.
+    """
+    from datetime import date, datetime
+    from decimal import Decimal, InvalidOperation
+    from .trade_documents import TradeDocument, TradeLineItem, TradeParty
+
+    openpyxl = _openpyxl()
+    workbook = openpyxl.load_workbook(file_path, read_only=True, data_only=True)
+    try:
+        if sheet_name is None:
+            if len(workbook.worksheets) != 1:
+                raise ValueError("workbook must contain exactly one worksheet unless sheet_name is specified")
+            sheet = workbook.worksheets[0]
+        elif not isinstance(sheet_name, str) or not sheet_name.strip():
+            raise ValueError("sheet_name must be a non-empty worksheet name")
+        elif sheet_name not in workbook.sheetnames:
+            raise ValueError(f"worksheet not found: {sheet_name}")
+        else:
+            sheet = workbook[sheet_name]
+
+        titles = {
+            "COMMERCIAL INVOICE": "commercial_invoice",
+            "PROFORMA INVOICE": "proforma_invoice",
+            "PACKING LIST": "packing_list",
+        }
+        title = sheet["A1"].value
+        if not isinstance(title, str) or title.strip().upper() not in titles:
+            raise ValueError("worksheet does not contain a recognized OpenTradeKit trade document title")
+        document_type = titles[title.strip().upper()]
+
+        def required_text(cell_ref: str, field: str) -> str:
+            value = sheet[cell_ref].value
+            if value is None or not str(value).strip():
+                raise ValueError(f"{field} is missing from cell {cell_ref}")
+            return str(value).strip()
+
+        def optional_text(cell_ref: str) -> str | None:
+            value = sheet[cell_ref].value
+            return None if value is None or not str(value).strip() else str(value).strip()
+
+        raw_date = sheet["F3"].value
+        if isinstance(raw_date, datetime):
+            issue_date = raw_date.date()
+        elif isinstance(raw_date, date):
+            issue_date = raw_date
+        elif isinstance(raw_date, str):
+            try:
+                issue_date = date.fromisoformat(raw_date.strip())
+            except ValueError as exc:
+                raise ValueError("Issue date must be an Excel date or ISO date string") from exc
+        else:
+            raise ValueError("Issue date is missing or invalid")
+
+        seller = TradeParty(
+            required_text("B4", "seller name"),
+            required_text("B5", "seller address"),
+            required_text("B6", "seller country"),
+            optional_text("B7"),
+        )
+        buyer = TradeParty(
+            required_text("F4", "buyer name"),
+            required_text("F5", "buyer address"),
+            required_text("F6", "buyer country"),
+            optional_text("F7"),
+        )
+        currency = required_text("B8", "currency")
+
+        header_row = 13
+        expected_headers = (
+            ["No.", "Description", "Quantity", "Unit", "Packages",
+             "Net weight (kg)", "Gross weight (kg)", "HS code", "Country of origin"]
+            if document_type == "packing_list"
+            else ["No.", "Description", "Quantity", "Unit", "Unit price",
+                  "Line total", "HS code", "Country of origin"]
+        )
+        actual_headers = [sheet.cell(header_row, col).value for col in range(1, len(expected_headers) + 1)]
+        if actual_headers != expected_headers:
+            raise ValueError("worksheet line-item headers do not match the OpenTradeKit trade document format")
+
+        items = []
+        for row_number in range(header_row + 1, sheet.max_row + 1):
+            values = [sheet.cell(row_number, col).value for col in range(1, len(expected_headers) + 1)]
+            if all(value is None for value in values):
+                continue
+            if not isinstance(values[0], int) or isinstance(values[0], bool) or values[0] != len(items) + 1:
+                # The total/formula rows are not line items.
+                if values[0] is None:
+                    continue
+                raise ValueError(f"Invalid line number in Excel row {row_number}")
+
+            def numeric(value, field):
+                if value is None or isinstance(value, bool):
+                    raise ValueError(f"{field} must be a finite number")
+                try:
+                    result = Decimal(str(value))
+                except (InvalidOperation, TypeError, ValueError) as exc:
+                    raise ValueError(f"{field} must be a finite number") from exc
+                if not result.is_finite():
+                    raise ValueError(f"{field} must be a finite number")
+                return result
+
+            try:
+                if document_type == "packing_list":
+                    packages_raw = values[4]
+                    if packages_raw is None:
+                        packages = None
+                    elif isinstance(packages_raw, bool) or not isinstance(packages_raw, int):
+                        raise ValueError("packages must be an integer")
+                    else:
+                        packages = packages_raw
+                    item = TradeLineItem(
+                        description=required_text(f"B{row_number}", "description"),
+                        quantity=numeric(values[2], "quantity"),
+                        unit=required_text(f"D{row_number}", "unit"),
+                        unit_price=0,
+                        packages=packages,
+                        net_weight_kg=numeric(values[5], "net weight") if values[5] is not None else None,
+                        gross_weight_kg=numeric(values[6], "gross weight") if values[6] is not None else None,
+                        hs_code=str(values[7]).strip() if values[7] is not None else None,
+                        country_of_origin=str(values[8]).strip() if values[8] is not None else None,
+                    )
+                else:
+                    item = TradeLineItem(
+                        description=required_text(f"B{row_number}", "description"),
+                        quantity=numeric(values[2], "quantity"),
+                        unit=required_text(f"D{row_number}", "unit"),
+                        unit_price=numeric(values[4], "unit price"),
+                        hs_code=str(values[6]).strip() if values[6] is not None else None,
+                        country_of_origin=str(values[7]).strip() if values[7] is not None else None,
+                    )
+                    exported_total = numeric(values[5], "line total")
+                    if exported_total != item.line_total:
+                        raise ValueError("line total does not match quantity multiplied by unit price")
+                items.append(item)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Invalid data in Excel row {row_number}: {exc}") from exc
+
+        if not items:
+            raise ValueError("worksheet contains no trade document line items")
+
+        return TradeDocument(
+            document_type=document_type,
+            document_number=required_text("B3", "document number"),
+            issue_date=issue_date,
+            seller=seller,
+            buyer=buyer,
+            currency=currency,
+            items=tuple(items),
+            incoterm_code=optional_text("B9"),
+            named_place=optional_text("F9"),
+            payment_terms=optional_text("B10"),
+            shipment_reference=optional_text("F8"),
+            notes=optional_text("F10"),
+        )
+    finally:
+        workbook.close()
