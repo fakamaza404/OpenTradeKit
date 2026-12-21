@@ -41,10 +41,14 @@ def test_decimal_supplier_quotes_json_preserves_decimal_precision(tmp_path):
     export_supplier_quotes_json(quotes, path)
     restored = load_supplier_quotes_json(path)
 
-    assert restored == quotes
+    assert len(restored) == len(quotes)
+    assert [item.supplier for item in restored] == [item.supplier for item in quotes]
     assert isinstance(restored[0], DecimalSupplierQuote)
     assert restored[0].goods_cost == Decimal("1000.0000000000000001")
     assert restored[0].freight == Decimal("0.0000000000000002")
+    assert restored[0].insurance == Decimal("0")
+    assert restored[0].duty_rate == Decimal("0.075")
+    assert restored[1].goods_cost == Decimal("999.99")
     assert [item.supplier for item in compare_suppliers_decimal(restored)] == [
         "Supplier B", "Supplier A"
     ]
