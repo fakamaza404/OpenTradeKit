@@ -272,3 +272,103 @@ class LocalStore:
             temporary.replace(target)
         finally:
             temporary.unlink(missing_ok=True)
+
+    def export_project(self, project_id: int, destination: str | Path) -> Path:
+        """Export one project and its related records as portable JSON."""
+        target = Path(destination).expanduser().resolve()
+        with self._connect() as connection:
+            project = connection.execute(
+                "SELECT name, description, created_at, updated_at FROM projects WHERE id = ?",
+                (project_id,),
+            ).fetchone()
+            if project is None:
+                raise ValueError("project was not found")
+            calculations = connection.execute(
+                """SELECT created_at, currency, inputs_json, total
+                   FROM calculations WHERE project_id = ? ORDER BY id""",
+                (project_id,),
+            ).fetchall()
+            quotes = connection.execute(
+                """SELECT created_at, supplier, currency, goods_cost, freight, insurance,
+                          duty_rate, other_fees
+                   FROM supplier_quotes WHERE project_id = ? ORDER BY id""",
+                (project_id,),
+            ).fetchall()
+        payload = {
+            "format": "opentradekit-project",
+            "format_version": 1,
+            "project": dict(project),
+            "calculations": [dict(row) for row in calculations],
+            "supplier_quotes": [dict(row) for row in quotes],
+        }
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            raise FileExistsError(f"export file already exists: {target}")
+        temporary = target.with_name(target.name + ".tmp")
+        try:
+            temporary.write_text(
+                json.dumps(payload, ensure_ascii=False, indent=2) + "\\n",
+                encoding="utf-8",
+            )
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return target
+
+    def import_project(self, source: str | Path) -> int:
+        """Import a portable project JSON file in one database transaction."""
+        path = Path(source).expanduser().resolve()
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise ValueError("file is not a readable OpenTradeKit project export") from exc
+        if not isinstance(payload, dict) or payload.get("format") != "opentradekit-project" or payload.get("format_version") != 1:
+            raise ValueError("unsupported project export format or version")
+        project = payload.get("project")
+        calculations = payload.get("calculations")
+        quotes = payload.get("supplier_quotes")
+        if not isinstance(project, dict) or not isinstance(calculations, list) or not isinstance(quotes, list):
+            raise ValueError("project export is missing required data")
+        project_fields = ("name", "description", "created_at", "updated_at")
+        if any(not isinstance(project.get(key), str) for key in project_fields) or not project["name"].strip():
+            raise ValueError("project details are invalid")
+        calculation_fields = ("created_at", "currency", "inputs_json", "total")
+        quote_fields = ("created_at", "supplier", "currency", "goods_cost", "freight",
+                        "insurance", "duty_rate", "other_fees")
+        for row in calculations:
+            if not isinstance(row, dict) or any(not isinstance(row.get(key), str) for key in calculation_fields):
+                raise ValueError("a calculation record is invalid")
+            try:
+                parsed_inputs = json.loads(row["inputs_json"])
+            except json.JSONDecodeError as exc:
+                raise ValueError("a calculation contains invalid input data") from exc
+            if not isinstance(parsed_inputs, dict):
+                raise ValueError("calculation inputs must be a JSON object")
+        for row in quotes:
+            if not isinstance(row, dict) or any(not isinstance(row.get(key), str) for key in quote_fields):
+                raise ValueError("a supplier quote record is invalid")
+
+        try:
+            with self._connect() as connection:
+                cursor = connection.execute(
+                    """INSERT INTO projects (name, description, created_at, updated_at)
+                       VALUES (?, ?, ?, ?)""",
+                    tuple(project[key] for key in project_fields),
+                )
+                new_project_id = int(cursor.lastrowid)
+                connection.executemany(
+                    """INSERT INTO calculations (created_at, currency, inputs_json, total, project_id)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    [tuple(row[key] for key in calculation_fields) + (new_project_id,) for row in calculations],
+                )
+                connection.executemany(
+                    """INSERT INTO supplier_quotes
+                       (created_at, supplier, currency, goods_cost, freight, insurance,
+                        duty_rate, other_fees, project_id)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    [tuple(row[key] for key in quote_fields) + (new_project_id,) for row in quotes],
+                )
+                return new_project_id
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("a project with this name already exists, or the export contains invalid records") from exc
+
