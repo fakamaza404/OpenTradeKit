@@ -91,7 +91,9 @@ print(quote_eur.currency)    # EUR
 print(quote_eur.goods_cost)  # 920.0
 ```
 
-The exchange rate means **target-currency units for one source-currency unit**. In this example, 1 USD = 0.92 EUR. The rate must be supplied by the caller; OpenTradeKit does not fetch live exchange rates or determine which rate is appropriate for a transaction. Converted monetary amounts are not rounded automatically. The duty percentage is unchanged.
+The exchange rate means **target-currency units for one source-currency unit**.
+
+Currency codes are not restricted to a built-in list. You can use codes such as `CNY` (Chinese yuan) and `TRY` (Turkish lira), as well as `USD`, `EUR`, or other currencies. For example, set `target_currency="CNY"` or `target_currency="TRY"` when converting a quote. The exchange rate must be supplied by you and should match the transaction's chosen source and date. In this example, 1 USD = 0.92 EUR. The rate must be supplied by the caller; OpenTradeKit does not fetch live exchange rates or determine which rate is appropriate for a transaction. Converted monetary amounts are not rounded automatically. The duty percentage is unchanged.
 
 ## CSV import and export
 
