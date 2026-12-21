@@ -8,6 +8,7 @@ from opentradekit import (
     TradeLineItem,
     TradeParty,
     export_trade_document_csv,
+    import_trade_document_csv,
 )
 
 
@@ -107,3 +108,66 @@ def test_export_writes_header_and_one_row(tmp_path, parties):
     assert "INV-CSV" in content
     assert "Spare part" in content
     assert "10.50" in content
+
+
+def test_trade_document_csv_round_trip_preserves_document(tmp_path, parties):
+    seller, buyer = parties
+    original = TradeDocument(
+        "commercial_invoice", "INV-ROUNDTRIP", date(2026, 12, 21),
+        seller, buyer, "USD",
+        (
+            TradeLineItem("Pump, industrial", "2.5", "pcs", "125.50",
+                          hs_code="841370", country_of_origin="China",
+                          packages=2, net_weight_kg="18.25", gross_weight_kg="20"),
+            TradeLineItem("Valve", 3, "pcs", "10.00"),
+        ),
+        incoterm_code="CIP", named_place="Ashgabat, Turkmenistan",
+        payment_terms="30% advance", shipment_reference="SHIP-42",
+        notes="Handle with care",
+    )
+    path = tmp_path / "roundtrip.csv"
+    export_trade_document_csv(original, path)
+    restored = import_trade_document_csv(path)
+    assert restored == original
+
+
+def test_packing_list_csv_round_trip(tmp_path, parties):
+    seller, buyer = parties
+    original = TradeDocument(
+        "packing_list", "PL-ROUNDTRIP", date(2026, 12, 21),
+        seller, buyer, "USD",
+        (TradeLineItem("Machine parts", 4, "carton", packages=4,
+                       net_weight_kg="40", gross_weight_kg="46"),),
+    )
+    path = tmp_path / "packing.csv"
+    export_trade_document_csv(original, path)
+    assert import_trade_document_csv(path) == original
+
+
+def test_trade_document_csv_rejects_tampered_line_total(tmp_path, parties):
+    seller, buyer = parties
+    document = TradeDocument(
+        "commercial_invoice", "INV-TAMPER", date(2026, 12, 21),
+        seller, buyer, "USD", (TradeLineItem("Item", 2, "pcs", "5"),),
+    )
+    path = tmp_path / "tampered.csv"
+    export_trade_document_csv(document, path)
+    content = path.read_text(encoding="utf-8-sig").replace(",10,", ",999,")
+    path.write_text(content, encoding="utf-8-sig")
+    with pytest.raises(ValueError, match="line_total"):
+        import_trade_document_csv(path)
+
+
+def test_trade_document_csv_rejects_inconsistent_document_header(tmp_path, parties):
+    seller, buyer = parties
+    document = TradeDocument(
+        "commercial_invoice", "INV-MISMATCH", date(2026, 12, 21),
+        seller, buyer, "USD",
+        (TradeLineItem("Item A", 1, "pcs", 5), TradeLineItem("Item B", 1, "pcs", 6)),
+    )
+    path = tmp_path / "mismatch.csv"
+    export_trade_document_csv(document, path)
+    content = path.read_text(encoding="utf-8-sig").replace("INV-MISMATCH", "INV-OTHER", 1)
+    path.write_text(content, encoding="utf-8-sig")
+    with pytest.raises(ValueError, match="document field document_number"):
+        import_trade_document_csv(path)
