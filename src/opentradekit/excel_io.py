@@ -5,6 +5,7 @@ from typing import Iterable
 from math import isfinite
 
 from .calculations import calculate_landed_cost
+from .exchange_rates import ExchangeRate
 from .suppliers import (
     SupplierComparison,
     SupplierNormalizedComparison,
