@@ -381,9 +381,9 @@ def save_quote_conversions_json(
     if not records:
         raise ValueError("at least one quote conversion record is required")
     payload = {"schema_version": 1, "records": records}
-    with open(file_path, "w", encoding="utf-8", newline="\\n") as stream:
+    with open(file_path, "w", encoding="utf-8", newline="\n") as stream:
         json.dump(payload, stream, ensure_ascii=False, indent=2, allow_nan=False)
-        stream.write("\\n")
+        stream.write("\n")
 
 
 def load_quote_conversions_json(
