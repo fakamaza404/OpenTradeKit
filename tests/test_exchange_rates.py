@@ -183,3 +183,29 @@ def test_conversion_record_requires_exchange_rate_object():
 def test_exchange_rate_rejects_malformed_currency_code(base, quote):
     with pytest.raises(ValueError, match="three-letter ASCII"):
         get_exchange_rate(base, quote)
+
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"date": "2026-12-18", "base": "USD", "quote": "CNY", "rate": True},
+        {"date": "2026-12-18", "base": "USD", "quote": "CNY", "rate": "7.1"},
+        {"date": "2026-12-18", "base": None, "quote": "CNY", "rate": 7.1},
+        {"date": 20261218, "base": "USD", "quote": "CNY", "rate": 7.1},
+    ],
+)
+def test_malformed_provider_field_types_are_rejected(monkeypatch, payload):
+    monkeypatch.setattr(
+        exchange_rates,
+        "urlopen",
+        lambda *args, **kwargs: FakeResponse(payload),
+    )
+
+    with pytest.raises(RuntimeError, match="missing valid rate data"):
+        get_exchange_rate("USD", "CNY")
+
+
+def test_timeout_rejects_integer_too_large_to_convert_to_float():
+    with pytest.raises(ValueError, match="timeout"):
+        get_exchange_rate("USD", "EUR", timeout=10**10000)
