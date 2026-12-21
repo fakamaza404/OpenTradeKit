@@ -113,6 +113,28 @@ print(quote_cny.goods_cost)
 print(rate.rate_date)  # Date of the provider's observation
 print(rate.fetched_at)  # When this computer retrieved the rate (UTC)
 print(rate.source)
+
+```
+
+If you need an auditable conversion record, use `convert_supplier_quote_with_rate` instead. It returns the original quote, converted quote, and complete `ExchangeRate` object together:
+
+```python
+from opentradekit import (
+    SupplierQuote,
+    convert_supplier_quote_with_rate,
+    get_exchange_rate,
+)
+
+original = SupplierQuote("Supplier A", "USD", goods_cost=1000)
+rate = get_exchange_rate("USD", "TRY")
+record = convert_supplier_quote_with_rate(original, exchange_rate=rate)
+
+print(record.original_quote)
+print(record.converted_quote)
+print(record.exchange_rate.rate)
+print(record.exchange_rate.rate_date)
+print(record.exchange_rate.source)
+```
 ```
 
 The same function supports pairs such as `USD/TRY`, `CNY/USD`, and `TRY/EUR`, subject to provider coverage. It returns an `ExchangeRate` containing the currency pair, rate, observation date, retrieval timestamp, and source. Network failures and invalid provider responses raise `RuntimeError`; invalid arguments raise `ValueError`.
