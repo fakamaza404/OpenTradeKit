@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime
 import csv
+import json
 import sqlite3
 from pathlib import Path
 
@@ -35,6 +36,7 @@ from opentradekit import (
     get_incoterm, list_incoterms, load_supplier_quotes_csv, load_supplier_quotes_excel,
 )
 from opentradekit.database import LocalStore
+from opentradekit.history_export import export_history_csv, export_history_excel
 from opentradekit.shipment import ShipmentCharge, ShipmentLine, allocate_shipment_charges
 from opentradekit.trade_documents import TradeDocument, TradeParty, TradeLineItem, export_trade_document_csv, export_trade_document_json
 
@@ -950,10 +952,16 @@ class MainWindow(QMainWindow):
         load_calculation.clicked.connect(self._load_selected_calculation)
         delete_calculation = QPushButton("Delete selected calculation")
         delete_calculation.clicked.connect(self._delete_selected_calculation)
+        export_csv = QPushButton("Export history CSV")
+        export_csv.clicked.connect(lambda: self._export_history("csv"))
+        export_excel = QPushButton("Export history Excel")
+        export_excel.clicked.connect(lambda: self._export_history("xlsx"))
         actions.addWidget(refresh)
         actions.addWidget(details)
         actions.addWidget(load_calculation)
         actions.addWidget(delete_calculation)
+        actions.addWidget(export_csv)
+        actions.addWidget(export_excel)
         actions.addStretch()
         card_layout.addLayout(actions)
         layout.addWidget(card)
@@ -982,6 +990,9 @@ class MainWindow(QMainWindow):
                     "name": record["supplier"], "currency": record["currency"],
                     "amount": record["goods_cost"], "data": record,
                 })
+        project_names = {int(project["id"]): str(project["name"]) for project in self.store.list_projects()}
+        for record in records:
+            record["project_name"] = project_names.get(record["data"].get("project_id"), "")
         records.sort(key=lambda item: (str(item["date"]), int(item["data"]["id"])), reverse=True)
         if query:
             records = [
@@ -990,6 +1001,7 @@ class MainWindow(QMainWindow):
                     item["date"], item["name"], item["currency"], item["amount"], item["kind"]
                 )).casefold()
             ]
+        self.visible_history_records = list(records)
         self.history_table.setRowCount(len(records))
         for row, record in enumerate(records):
             values = (
@@ -1003,6 +1015,29 @@ class MainWindow(QMainWindow):
                 item = QTableWidgetItem(value)
                 item.setData(Qt.ItemDataRole.UserRole, record)
                 self.history_table.setItem(row, col, item)
+
+    def _export_history(self, file_format: str) -> None:
+        records = getattr(self, "visible_history_records", [])
+        if not records:
+            QMessageBox.information(self, "Nothing to export", "No history records match the current filters.")
+            return
+        if file_format == "csv":
+            suggested, file_filter, exporter = "opentradekit-history.csv", "CSV files (*.csv)", export_history_csv
+        else:
+            suggested, file_filter, exporter = "opentradekit-history.xlsx", "Excel workbooks (*.xlsx)", export_history_excel
+        file_path, _ = QFileDialog.getSaveFileName(self, "Export filtered history", suggested, file_filter)
+        if not file_path:
+            return
+        destination = Path(file_path)
+        suffix = ".csv" if file_format == "csv" else ".xlsx"
+        if destination.suffix.lower() != suffix:
+            destination = destination.with_suffix(suffix)
+        try:
+            exporter(records, destination)
+        except (OSError, ValueError, ImportError) as exc:
+            QMessageBox.warning(self, "History export failed", str(exc))
+            return
+        QMessageBox.information(self, "History exported", f"Exported {len(records)} matching record(s) to:\n{destination}")
 
     def _load_selected_calculation(self) -> None:
         row = self.history_table.currentRow()
