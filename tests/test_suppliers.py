@@ -75,3 +75,113 @@ def test_negative_goods_cost_is_rejected():
 
     with pytest.raises(ValueError):
         compare_suppliers(quotes)
+
+
+from datetime import date, datetime, timezone
+
+from opentradekit import (
+    ExchangeRate,
+    compare_suppliers_in_currency,
+)
+
+
+def make_rate(base, quote, value):
+    return ExchangeRate(
+        base_currency=base,
+        quote_currency=quote,
+        rate=value,
+        rate_date=date(2026, 12, 18),
+        fetched_at=datetime(2026, 12, 21, tzinfo=timezone.utc),
+        source="Test provider",
+    )
+
+
+def test_mixed_currency_quotes_are_compared_in_target_currency():
+    quotes = [
+        SupplierQuote("USD supplier", "USD", 100, freight=10, duty_rate=0.1),
+        SupplierQuote("TRY supplier", "TRY", 3000, freight=300, duty_rate=0.1),
+        SupplierQuote("CNY supplier", "CNY", 700, freight=20, duty_rate=0.1),
+    ]
+    rates = [
+        make_rate("USD", "CNY", 7.2),
+        make_rate("TRY", "CNY", 0.2),
+        make_rate("CNY", "CNY", 1),
+    ]
+
+    result = compare_suppliers_in_currency(
+        quotes, exchange_rates=rates, target_currency="CNY"
+    )
+
+    assert [item.supplier for item in result] == [
+        "TRY supplier",
+        "CNY supplier",
+        "USD supplier",
+    ]
+    assert all(item.currency == "CNY" for item in result)
+    assert result[0].landed_cost.total == pytest.approx(726)
+    assert result[0].conversion.original_quote.currency == "TRY"
+    assert result[0].conversion.exchange_rate.rate == 0.2
+    assert result[0].conversion.exchange_rate.source == "Test provider"
+
+
+def test_common_currency_comparison_requires_a_rate_for_each_source():
+    quotes = [
+        SupplierQuote("A", "USD", 100),
+        SupplierQuote("B", "EUR", 90),
+    ]
+    with pytest.raises(ValueError, match="missing exchange rate.*EUR"):
+        compare_suppliers_in_currency(
+            quotes,
+            exchange_rates=[make_rate("USD", "CNY", 7.2)],
+            target_currency="CNY",
+        )
+
+
+def test_common_currency_comparison_rejects_wrong_target_rate():
+    with pytest.raises(ValueError, match="does not target"):
+        compare_suppliers_in_currency(
+            [SupplierQuote("A", "USD", 100)],
+            exchange_rates=[make_rate("USD", "EUR", 0.9)],
+            target_currency="CNY",
+        )
+
+
+def test_common_currency_comparison_rejects_duplicate_source_rates():
+    with pytest.raises(ValueError, match="duplicate exchange rate"):
+        compare_suppliers_in_currency(
+            [SupplierQuote("A", "USD", 100)],
+            exchange_rates=[
+                make_rate("USD", "CNY", 7.2),
+                make_rate("USD", "CNY", 7.3),
+            ],
+            target_currency="CNY",
+        )
+
+
+def test_common_currency_comparison_rejects_duplicate_suppliers():
+    with pytest.raises(ValueError, match="duplicate supplier"):
+        compare_suppliers_in_currency(
+            [
+                SupplierQuote("A", "USD", 100),
+                SupplierQuote("a", "EUR", 90),
+            ],
+            exchange_rates=[
+                make_rate("USD", "CNY", 7.2),
+                make_rate("EUR", "CNY", 7.8),
+            ],
+            target_currency="CNY",
+        )
+
+
+def test_common_currency_comparison_preserves_original_quote_and_rate():
+    quote = SupplierQuote("A", "USD", 100, freight=5)
+    rate = make_rate("USD", "CNY", 7.2)
+
+    result = compare_suppliers_in_currency(
+        [quote], exchange_rates=[rate], target_currency="CNY"
+    )[0]
+
+    assert result.conversion.original_quote is quote
+    assert result.conversion.exchange_rate is rate
+    assert result.conversion.converted_quote.goods_cost == pytest.approx(720)
+    assert result.landed_cost.total == pytest.approx(756)
