@@ -1,12 +1,18 @@
 """Supplier quote comparison and currency conversion."""
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from decimal import Decimal, DecimalException, InvalidOperation
 from math import isfinite
 from typing import Iterable
 
-from .calculations import LandedCost, calculate_landed_cost
+from .calculations import (
+    DecimalLandedCost,
+    LandedCost,
+    calculate_landed_cost,
+    calculate_landed_cost_decimal,
+)
 from .exchange_rates import ExchangeRate
-from datetime import datetime, timezone
 
 
 @dataclass(frozen=True)
@@ -289,9 +295,6 @@ def compare_suppliers_in_currency(
 
 
 # Decimal supplier APIs are additive; the existing float models stay stable.
-from decimal import Decimal, DecimalException, InvalidOperation
-
-from .calculations import DecimalLandedCost, calculate_landed_cost_decimal
 
 
 @dataclass(frozen=True)
@@ -300,11 +303,11 @@ class DecimalSupplierQuote:
 
     supplier: str
     currency: str
-    goods_cost: Decimal
-    freight: Decimal = Decimal("0")
-    insurance: Decimal = Decimal("0")
-    duty_rate: Decimal = Decimal("0")
-    other_fees: Decimal = Decimal("0")
+    goods_cost: Decimal | str | int | float
+    freight: Decimal | str | int | float = Decimal("0")
+    insurance: Decimal | str | int | float = Decimal("0")
+    duty_rate: Decimal | str | int | float = Decimal("0")
+    other_fees: Decimal | str | int | float = Decimal("0")
 
 
 @dataclass(frozen=True)
