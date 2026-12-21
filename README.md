@@ -377,6 +377,25 @@ CSV export produces structured line-level data, not a formatted or signed
 commercial document. PDF/Excel document layouts, signatures, seals, and
 jurisdiction-specific declarations are not currently generated.
 
+### Export trade documents to Excel
+
+The same trade-document data model can be exported to a formatted workbook.
+The exporter creates a printable worksheet with seller/buyer details, shipment
+terms, line items, and spreadsheet total formulas:
+
+```python
+from opentradekit import save_trade_document_excel
+
+save_trade_document_excel(invoice, "commercial_invoice.xlsx")
+```
+
+For a packing list, pass a `TradeDocument` with
+`document_type="packing_list"`; the worksheet contains package counts and
+net/gross weights without unit prices. Excel support requires the optional
+`openpyxl` dependency installed with `opentradekit[excel]`. Formula results
+are calculated by spreadsheet software when the workbook is opened; OpenTradeKit
+does not calculate or cache Excel formula results itself.
+
 ## CSV import and export
 
 Create a CSV file with these columns:
