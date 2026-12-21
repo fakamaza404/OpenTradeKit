@@ -1,6 +1,7 @@
 """Excel import and export helpers for supplier quotes."""
 
 from pathlib import Path
+from datetime import timezone
 from typing import Iterable
 from math import isfinite
 
@@ -298,7 +299,7 @@ def save_normalized_supplier_comparisons_excel(
             converted.currency,
             rate.rate,
             rate.rate_date.isoformat() if rate.rate_date else None,
-            rate.fetched_at.isoformat(),
+            rate.fetched_at.astimezone(timezone.utc).isoformat(),
             rate.source,
             converted.goods_cost,
             converted.freight,
