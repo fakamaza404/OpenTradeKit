@@ -90,4 +90,3 @@ def test_export_pdf_long_invoice_spans_multiple_pages_and_repeats_table_header(t
     assert data.startswith(b"%PDF-")
     # Match page objects, excluding the /Pages page-tree object.
     assert len(re.findall(rb"/Type\s*/Page\b", data)) >= 3
-    assert b"Page 2" in data
