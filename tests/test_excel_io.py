@@ -217,3 +217,25 @@ def test_export_normalized_comparison_rejects_inconsistent_landed_cost(tmp_path)
         save_normalized_supplier_comparisons_excel(
             [bad_result], tmp_path / "bad_landed_cost.xlsx"
         )
+
+
+
+def test_normalized_excel_export_converts_fx_timestamp_to_utc(tmp_path):
+    from datetime import timedelta
+
+    quote = SupplierQuote("Supplier USD", "USD", 100)
+    rate = ExchangeRate(
+        "USD", "CNY", 7.2, date(2026, 12, 18),
+        datetime(2026, 12, 21, 15, 0, tzinfo=timezone(timedelta(hours=5))),
+        "test",
+    )
+    result = compare_suppliers_in_currency(
+        [quote], exchange_rates=[rate], target_currency="CNY"
+    )
+    path = tmp_path / "utc_timestamp.xlsx"
+
+    save_normalized_supplier_comparisons_excel(result, path)
+
+    workbook = openpyxl.load_workbook(path, data_only=True)
+    assert workbook["Normalized comparison"]["L2"].value == "2026-12-21T10:00:00+00:00"
+    workbook.close()
