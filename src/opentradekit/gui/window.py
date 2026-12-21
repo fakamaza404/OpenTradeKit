@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
+from datetime import date
 import csv
 from pathlib import Path
 
@@ -33,6 +34,7 @@ from opentradekit import (
 )
 from opentradekit.database import LocalStore
 from opentradekit.shipment import ShipmentCharge, ShipmentLine, allocate_shipment_charges
+from opentradekit.trade_documents import TradeDocument, TradeParty, TradeLineItem, export_trade_document_csv, export_trade_document_json
 
 
 APP_STYLE = """
@@ -103,9 +105,7 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self._landed_cost_page())
         self.pages.addWidget(self._supplier_page())
         self.pages.addWidget(self._shipment_page())
-        self.pages.addWidget(self._placeholder_page(
-            "Trade Documents", "Create and export commercial invoices, proforma invoices and packing lists."
-        ))
+        self.pages.addWidget(self._trade_documents_page())
         self.pages.addWidget(self._placeholder_page(
             "Incoterms 2020", "Browse the 11 Incoterms rules and their responsibilities."
         ))
@@ -223,6 +223,124 @@ class MainWindow(QMainWindow):
                 item = QTableWidgetItem(value)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.shipment_results.setItem(row, col, item)
+
+    def _trade_documents_page(self) -> QWidget:
+        page, layout = self._page_shell("Trade Documents", "Prepare invoice and packing-list data, then export CSV or JSON.")
+        parties, parties_layout = panel()
+        form = QFormLayout()
+        self.doc_type = QComboBox()
+        self.doc_type.addItem("Commercial invoice", "commercial_invoice")
+        self.doc_type.addItem("Proforma invoice", "proforma_invoice")
+        self.doc_type.addItem("Packing list", "packing_list")
+        self.doc_number = QLineEdit("INV-001")
+        self.doc_currency = QLineEdit("USD")
+        self.doc_currency.setMaxLength(3)
+        self.seller_name = QLineEdit()
+        self.seller_address = QLineEdit()
+        self.seller_country = QLineEdit()
+        self.buyer_name = QLineEdit()
+        self.buyer_address = QLineEdit()
+        self.buyer_country = QLineEdit()
+        form.addRow("Document type", self.doc_type)
+        form.addRow("Document number", self.doc_number)
+        form.addRow("Currency", self.doc_currency)
+        form.addRow("Seller name", self.seller_name)
+        form.addRow("Seller address", self.seller_address)
+        form.addRow("Seller country", self.seller_country)
+        form.addRow("Buyer name", self.buyer_name)
+        form.addRow("Buyer address", self.buyer_address)
+        form.addRow("Buyer country", self.buyer_country)
+        parties_layout.addLayout(form)
+        layout.addWidget(parties)
+        items_card, items_layout = panel()
+        items_layout.addWidget(QLabel("Goods / packages"))
+        self.doc_items = QTableWidget(1, 7)
+        self.doc_items.setHorizontalHeaderLabels(["Description", "Quantity", "Unit", "Unit price", "HS code", "Packages", "Gross kg"])
+        self.doc_items.verticalHeader().setVisible(False)
+        for col, value in enumerate(["Goods", "1", "pcs", "0", "", "1", ""]):
+            self.doc_items.setItem(0, col, QTableWidgetItem(value))
+        items_layout.addWidget(self.doc_items)
+        add_item = QPushButton("Add line item")
+        add_item.clicked.connect(self._add_document_item)
+        items_layout.addWidget(add_item, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.doc_incoterm = QLineEdit()
+        self.doc_place = QLineEdit()
+        self.doc_payment = QLineEdit()
+        self.doc_reference = QLineEdit()
+        extra = QFormLayout()
+        extra.addRow("Incoterm (optional)", self.doc_incoterm)
+        extra.addRow("Named place", self.doc_place)
+        extra.addRow("Payment terms", self.doc_payment)
+        extra.addRow("Shipment reference", self.doc_reference)
+        items_layout.addLayout(extra)
+        export_row = QHBoxLayout()
+        export_csv = QPushButton("Export CSV")
+        export_csv.clicked.connect(lambda: self._export_trade_document("csv"))
+        export_json = QPushButton("Export JSON")
+        export_json.clicked.connect(lambda: self._export_trade_document("json"))
+        export_row.addWidget(export_csv)
+        export_row.addWidget(export_json)
+        items_layout.addLayout(export_row)
+        layout.addWidget(items_card)
+        layout.addStretch()
+        return page
+
+    def _add_document_item(self) -> None:
+        row = self.doc_items.rowCount()
+        self.doc_items.insertRow(row)
+        for col, value in enumerate(["Goods", "1", "pcs", "0", "", "1", ""]):
+            self.doc_items.setItem(row, col, QTableWidgetItem(value))
+
+    def _export_trade_document(self, file_format: str) -> None:
+        try:
+            document_type = self.doc_type.currentData()
+            items = []
+            for row in range(self.doc_items.rowCount()):
+                vals = []
+                for col in range(7):
+                    item = self.doc_items.item(row, col)
+                    vals.append(item.text().strip() if item else "")
+                if not vals[0] and not any(vals[1:]):
+                    continue
+                price = "0" if document_type == "packing_list" else vals[3]
+                items.append(TradeLineItem(
+                    description=vals[0], quantity=vals[1], unit=vals[2],
+                    unit_price=price, hs_code=vals[4] or None,
+                    packages=int(vals[5]) if vals[5] else None,
+                    gross_weight_kg=vals[6] or None,
+                ))
+            document = TradeDocument(
+                document_type=document_type,
+                document_number=self.doc_number.text().strip(),
+                issue_date=date.today(),
+                seller=TradeParty(self.seller_name.text().strip(), self.seller_address.text().strip(), self.seller_country.text().strip()),
+                buyer=TradeParty(self.buyer_name.text().strip(), self.buyer_address.text().strip(), self.buyer_country.text().strip()),
+                currency=self.doc_currency.text().strip().upper(),
+                items=tuple(items),
+                incoterm_code=self.doc_incoterm.text().strip() or None,
+                named_place=self.doc_place.text().strip() or None,
+                payment_terms=self.doc_payment.text().strip() or None,
+                shipment_reference=self.doc_reference.text().strip() or None,
+            )
+        except (ValueError, InvalidOperation) as exc:
+            QMessageBox.warning(self, "Document data is incomplete", str(exc))
+            return
+        default_name = self.doc_number.text().strip() or "trade-document"
+        extension = ".csv" if file_format == "csv" else ".json"
+        file_path, _ = QFileDialog.getSaveFileName(
+            self, "Export trade document", default_name + extension,
+            "CSV files (*.csv)" if file_format == "csv" else "JSON files (*.json)",
+        )
+        if not file_path:
+            return
+        try:
+            if file_format == "csv":
+                export_trade_document_csv(document, file_path)
+            else:
+                export_trade_document_json(document, file_path)
+            QMessageBox.information(self, "Export complete", "Trade document data was exported.")
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Export failed", str(exc))
 
     def _landed_cost_page(self) -> QWidget:
         page, layout = self._page_shell(
