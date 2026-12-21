@@ -27,6 +27,7 @@ from .suppliers import (
     convert_supplier_quote_with_rate,
 )
 from .exchange_rates import ExchangeRate, get_exchange_rate
+from .incoterms import IncotermRule, get_incoterm, list_incoterms
 from .shipment import (
     ShipmentCharge,
     ShipmentLine,
@@ -47,6 +48,9 @@ from .csv_io import (
 
 __all__ = [
     "ExchangeRate",
+    "IncotermRule",
+    "get_incoterm",
+    "list_incoterms",
     "ShipmentCharge",
     "ShipmentLine",
     "ShipmentLineAllocation",
