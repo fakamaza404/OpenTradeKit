@@ -8,6 +8,7 @@ versions will be added when a release is published.
 ## [Unreleased]
 
 ### Added
+- Command-line interface for landed-cost and margin calculations, Incoterms lookup, and CSV supplier comparison.
 - Validated Excel import for OpenTradeKit trade-document workbooks, enabling invoice and packing-list round trips.
 - Validated CSV import for commercial invoices, proforma invoices, and packing lists, including line-total and repeated-header checks.
 - Optional ReportLab PDF export for invoices and packing lists, with multi-page tables and configurable TrueType fonts.
