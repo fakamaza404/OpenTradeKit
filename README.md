@@ -6,7 +6,7 @@ A small, open-source Python toolkit for transparent import-cost and trade-margin
 
 ## Project roadmap
 
-See [ROADMAP.md](ROADMAP.md) for completed MVP capabilities, remaining release-readiness work, and post-MVP priorities.
+See [ROADMAP.md](ROADMAP.md) for completed MVP capabilities and post-MVP priorities. The 0.1.0 [release checklist](RELEASE_CHECKLIST.md) and [draft release notes](RELEASE_NOTES_0.1.0.md) are available; no release has been published.
 
 ## Current scope
 
