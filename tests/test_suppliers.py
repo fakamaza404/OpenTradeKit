@@ -366,3 +366,17 @@ def test_decimal_same_currency_comparison_rejects_mixed_currencies():
 
     with pytest.raises(ValueError, match="same currency"):
         compare_suppliers_decimal(quotes)
+
+
+
+def test_dated_rate_currency_codes_are_normalized_case_insensitively():
+    quote = SupplierQuote("Supplier A", "usd", 10)
+    rate = make_rate("usd", "cny", 7.2)
+
+    result = compare_suppliers_in_currency(
+        [quote], exchange_rates=[rate], target_currency="CNY"
+    )[0]
+
+    assert result.currency == "CNY"
+    assert result.conversion.converted_quote.currency == "CNY"
+    assert result.conversion.converted_quote.goods_cost == pytest.approx(72)
