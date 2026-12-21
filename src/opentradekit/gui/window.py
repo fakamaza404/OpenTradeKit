@@ -873,39 +873,134 @@ class MainWindow(QMainWindow):
 
     def _overview_page(self) -> QWidget:
         page, layout = self._page_shell(
-            "Overview", "Your recent calculations are saved locally on this computer."
+            "Overview", "Search saved calculations and supplier quotes. Records stay on this computer."
         )
         card, card_layout = panel()
-        self.history_table = QTableWidget(0, 4)
-        self.history_table.setHorizontalHeaderLabels(["Date (UTC)", "Type", "Currency", "Total"])
+        filters = QHBoxLayout()
+        self.history_search = QLineEdit()
+        self.history_search.setPlaceholderText("Search supplier, currency, date or amount…")
+        self.history_search.textChanged.connect(self._refresh_history)
+        self.history_type = QComboBox()
+        self.history_type.addItem("All records", "all")
+        self.history_type.addItem("Import cost calculations", "calculations")
+        self.history_type.addItem("Supplier quotes", "quotes")
+        self.history_type.currentIndexChanged.connect(self._refresh_history)
+        self.history_project = QComboBox()
+        self.history_project.addItem("All projects", None)
+        for project in self.store.list_projects():
+            self.history_project.addItem(str(project["name"]), int(project["id"]))
+        self.history_project.currentIndexChanged.connect(self._refresh_history)
+        filters.addWidget(self.history_search, 2)
+        filters.addWidget(self.history_type)
+        filters.addWidget(self.history_project)
+        card_layout.addLayout(filters)
+
+        self.history_table = QTableWidget(0, 5)
+        self.history_table.setHorizontalHeaderLabels(["Date (UTC)", "Type", "Name / details", "Currency", "Amount"])
         self.history_table.verticalHeader().setVisible(False)
-        self.history_table.setMinimumHeight(280)
+        self.history_table.setMinimumHeight(330)
+        self.history_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.history_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.history_table.cellDoubleClicked.connect(self._show_history_details)
         card_layout.addWidget(self.history_table)
+        actions = QHBoxLayout()
         refresh = QPushButton("Refresh history")
         refresh.clicked.connect(self._refresh_history)
-        card_layout.addWidget(refresh, alignment=Qt.AlignmentFlag.AlignLeft)
+        details = QPushButton("View selected record")
+        details.clicked.connect(self._show_selected_history_details)
+        actions.addWidget(refresh)
+        actions.addWidget(details)
+        actions.addStretch()
+        card_layout.addLayout(actions)
         layout.addWidget(card)
         layout.addStretch()
         self._refresh_history()
         return page
 
-    def _refresh_history(self) -> None:
+    def _refresh_history(self, *_args) -> None:
         if not hasattr(self, "history_table"):
             return
-        records = self.store.list_calculations(100)
+        project_id = self.history_project.currentData() if hasattr(self, "history_project") else None
+        mode = self.history_type.currentData() if hasattr(self, "history_type") else "all"
+        query = self.history_search.text().strip().casefold() if hasattr(self, "history_search") else ""
+        records = []
+        if mode in ("all", "calculations"):
+            for record in self.store.list_calculations(500, project_id=project_id):
+                records.append({
+                    "kind": "calculation", "date": record["created_at"],
+                    "name": "Import cost", "currency": record["currency"],
+                    "amount": record["total"], "data": record,
+                })
+        if mode in ("all", "quotes"):
+            for record in self.store.list_supplier_quotes(500, project_id=project_id):
+                records.append({
+                    "kind": "quote", "date": record["created_at"],
+                    "name": record["supplier"], "currency": record["currency"],
+                    "amount": record["goods_cost"], "data": record,
+                })
+        records.sort(key=lambda item: (str(item["date"]), int(item["data"]["id"])), reverse=True)
+        if query:
+            records = [
+                item for item in records
+                if query in " ".join(str(value) for value in (
+                    item["date"], item["name"], item["currency"], item["amount"], item["kind"]
+                )).casefold()
+            ]
         self.history_table.setRowCount(len(records))
         for row, record in enumerate(records):
             values = (
-                str(record["created_at"])[:19].replace("T", " "),
-                "Import cost",
+                str(record["date"])[:19].replace("T", " "),
+                "Import cost" if record["kind"] == "calculation" else "Supplier quote",
+                str(record["name"]),
                 str(record["currency"]),
-                f'{record["total"]} {record["currency"]}',
+                f'{record["amount"]} {record["currency"]}',
             )
             for col, value in enumerate(values):
                 item = QTableWidgetItem(value)
-                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                item.setData(Qt.ItemDataRole.UserRole, record)
                 self.history_table.setItem(row, col, item)
 
+    def _show_selected_history_details(self) -> None:
+        row = self.history_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "Select a record", "Select a history record first.")
+            return
+        self._show_history_details(row, 0)
+
+    def _show_history_details(self, row: int, _column: int = 0) -> None:
+        item = self.history_table.item(row, 0)
+        if item is None:
+            return
+        record = item.data(Qt.ItemDataRole.UserRole)
+        if not record:
+            return
+        data = record["data"]
+        if record["kind"] == "calculation":
+            try:
+                inputs = json.loads(str(data["inputs_json"]))
+            except (TypeError, ValueError):
+                inputs = {}
+            details = [
+                f"Date (UTC): {record['date']}",
+                f"Total: {data['total']} {data['currency']}",
+                "",
+                "Calculation inputs:",
+                *[f"{key.replace('_', ' ').title()}: {value}" for key, value in inputs.items()],
+            ]
+            title = "Import cost calculation"
+        else:
+            details = [
+                f"Date (UTC): {record['date']}",
+                f"Supplier: {data['supplier']}",
+                f"Currency: {data['currency']}",
+                f"Goods: {data['goods_cost']}",
+                f"Freight: {data['freight']}",
+                f"Insurance: {data['insurance']}",
+                f"Duty rate: {data['duty_rate']}",
+                f"Other fees: {data['other_fees']}",
+            ]
+            title = "Supplier quote details"
+        QMessageBox.information(self, title, "\\n".join(details))
 
     def _export_supplier_results(self) -> None:
         results = getattr(self, "last_supplier_results", None)
