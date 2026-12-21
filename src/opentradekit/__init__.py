@@ -12,16 +12,19 @@ from .suppliers import (
     compare_suppliers,
     convert_supplier_quote,
 )
+from .exchange_rates import ExchangeRate, get_exchange_rate
 from .csv_io import (
     load_supplier_quotes_csv,
     save_supplier_comparisons_csv,
 )
 
 __all__ = [
+    "ExchangeRate",
     "LandedCost",
     "Margin",
     "SupplierComparison",
     "SupplierQuote",
+    "get_exchange_rate",
     "calculate_landed_cost",
     "calculate_margin",
     "compare_suppliers",
