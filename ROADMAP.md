@@ -28,7 +28,8 @@ The next milestone is a dependable first public release candidate.
 - [x] End-to-end integration tests covering complete supplier and document workflows.
 - [x] API and CLI reference documentation with realistic, copy-paste examples.
 - [x] Review validation, error messages, and optional-dependency behavior across supported Python versions.
-- [ ] Final release checklist, versioning, and release notes.
+- [x] Prepare the 0.1.0 release checklist and draft release notes.
+- [ ] Execute the release process after maintainer approval (final artifact inspection, tag, GitHub Release, and PyPI publication).
 
 ## Post-MVP priorities
 
