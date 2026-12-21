@@ -7,7 +7,7 @@ This roadmap separates capabilities already present from work that remains. It i
 The repository currently provides:
 
 - Landed-cost and gross-margin calculations, including additive Decimal APIs.
-- Supplier quote validation, comparison, and direct-currency normalization.
+- Supplier quote validation, comparison, direct-currency normalization, and versioned JSON interchange for float and Decimal quote records.
 - Dated reference exchange rates from Frankfurter, with conversion provenance.
 - CSV and Excel supplier workflows, including normalized comparison exports.
 - Shipment-level charge allocation across five allocation bases.
@@ -35,7 +35,7 @@ The next milestone is a dependable first public release candidate.
 
 ### Interoperability
 - [x] Versioned JSON import/export for trade documents.
-- JSON import/export for supplier quote records.
+- [x] Versioned JSON import/export for supplier quote records (float and Decimal models).
 - Stable, documented schemas and explicit schema-version handling.
 - More CLI workflows, including document validation and export.
 
