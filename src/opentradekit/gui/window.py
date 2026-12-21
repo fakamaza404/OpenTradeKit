@@ -798,7 +798,13 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Cannot compare suppliers", str(exc))
             return
 
-        self.store.save_supplier_quotes(quotes)
+        try:
+            self.store.save_supplier_quotes(
+                quotes, project_id=self.supplier_project.currentData()
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "Cannot save supplier quotes", str(exc))
+            return
         self.last_supplier_results = results
         self.export_button.setEnabled(True)
         self.supplier_results.setRowCount(len(results))
