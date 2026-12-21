@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QStandardPaths
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
+    QFileDialog,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -23,8 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opentradekit import DecimalSupplierQuote, calculate_landed_cost_decimal, compare_suppliers_decimal
-
+from opentradekit import (\n    DecimalSupplierQuote, calculate_landed_cost_decimal, compare_suppliers_decimal,\n    load_supplier_quotes_csv, load_supplier_quotes_excel,\n)\nfrom opentradekit.database import LocalStore\n
 
 APP_STYLE = """
 QMainWindow, QWidget { background: #f5f7fa; color: #172033; font-family: -apple-system, "Segoe UI", sans-serif; font-size: 13px; }
@@ -68,6 +69,8 @@ class MainWindow(QMainWindow):
         self.resize(1180, 760)
         self.setMinimumSize(940, 640)
         self.setStyleSheet(APP_STYLE)
+        data_directory = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
+        self.store = LocalStore(data_directory / 'opentradekit.sqlite3')
 
         root = QWidget()
         root_layout = QHBoxLayout(root)
@@ -88,9 +91,7 @@ class MainWindow(QMainWindow):
         root_layout.addWidget(self.navigation)
 
         self.pages = QStackedWidget()
-        self.pages.addWidget(self._placeholder_page(
-            "Overview", "Your trade calculations and recent projects will appear here."
-        ))
+        self.pages.addWidget(self._overview_page())
         self.pages.addWidget(self._landed_cost_page())
         self.pages.addWidget(self._supplier_page())
         self.pages.addWidget(self._placeholder_page(
@@ -191,6 +192,9 @@ class MainWindow(QMainWindow):
             return
 
         self.cost_result.setText(f"{result.total:,.2f} {currency}")
+        inputs = {"goods_cost": str(self.goods.value()), "freight": str(self.freight.value()), "insurance": str(self.insurance.value()), "duty_rate": str(self.duty.value() / 100), "other_fees": str(self.other_fees.value())}
+        self.store.save_calculation(currency=currency, inputs=inputs, total=str(result.total))
+        self._refresh_history()
         self.cost_breakdown.setText(
             f"Goods {result.goods_cost:,.2f}  •  Freight {result.freight:,.2f}  •  "
             f"Insurance {result.insurance:,.2f}  •  Duty {result.duty:,.2f}  •  "
@@ -200,35 +204,28 @@ class MainWindow(QMainWindow):
     def _supplier_page(self) -> QWidget:
         page, layout = self._page_shell(
             "Supplier Comparison",
-            "Compare supplier offers in one currency. Lowest calculated landed cost ranks first.",
+            "Compare supplier offers in one currency. Import CSV or Excel quotes, then rank them by landed cost.",
         )
         card, card_layout = panel()
-        table = QTableWidget(3, 6)
-        table.setHorizontalHeaderLabels([
-            "Supplier", "Currency", "Goods", "Freight", "Insurance", "Duty %",
+        self.supplier_table = QTableWidget(3, 7)
+        self.supplier_table.setHorizontalHeaderLabels([
+            "Supplier", "Currency", "Goods", "Freight", "Insurance", "Duty %", "Other fees",
         ])
-        table.verticalHeader().setVisible(False)
-        table.setMinimumHeight(210)
-        self.supplier_fields: list[tuple[QLineEdit, QLineEdit, QDoubleSpinBox, QDoubleSpinBox, QDoubleSpinBox, QDoubleSpinBox]] = []
+        self.supplier_table.verticalHeader().setVisible(False)
+        self.supplier_table.setMinimumHeight(230)
+        card_layout.addWidget(self.supplier_table)
+        self.supplier_fields = []
         for row in range(3):
-            name = QLineEdit(f"Supplier {chr(65 + row)}")
-            currency = QLineEdit("USD")
-            currency.setMaxLength(3)
-            goods = money_input()
-            freight = money_input()
-            insurance = money_input()
-            duty = QDoubleSpinBox()
-            duty.setRange(0, 100)
-            duty.setDecimals(3)
-            duty.setSuffix(" %")
-            self.supplier_fields.append((name, currency, goods, freight, insurance, duty))
-            for col, widget in enumerate((name, currency, goods, freight, insurance, duty)):
-                table.setCellWidget(row, col, widget)
-        card_layout.addWidget(table)
+            self._add_supplier_row(row)
 
+        actions = QHBoxLayout()
+        import_button = QPushButton("Import CSV / Excel")
+        import_button.clicked.connect(self._import_supplier_quotes)
+        actions.addWidget(import_button)
         compare_button = QPushButton("Compare suppliers")
         compare_button.clicked.connect(self._compare_suppliers)
-        card_layout.addWidget(compare_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        actions.addWidget(compare_button)
+        card_layout.addLayout(actions)
 
         self.supplier_results = QTableWidget(0, 3)
         self.supplier_results.setHorizontalHeaderLabels(["Rank", "Supplier", "Landed cost"])
@@ -239,10 +236,58 @@ class MainWindow(QMainWindow):
         layout.addStretch()
         return page
 
+    def _add_supplier_row(self, row: int, quote=None) -> None:
+        name = QLineEdit(quote.supplier if quote else f"Supplier {chr(65 + row)}")
+        currency = QLineEdit(quote.currency if quote else "USD")
+        currency.setMaxLength(3)
+        goods = money_input(float(quote.goods_cost) if quote else 0)
+        freight = money_input(float(quote.freight) if quote else 0)
+        insurance = money_input(float(quote.insurance) if quote else 0)
+        duty = QDoubleSpinBox()
+        duty.setRange(0, 100)
+        duty.setDecimals(3)
+        duty.setSuffix(" %")
+        duty.setValue(float(quote.duty_rate) * 100 if quote else 0)
+        other_fees = money_input(float(quote.other_fees) if quote else 0)
+        fields = (name, currency, goods, freight, insurance, duty, other_fees)
+        self.supplier_fields.append(fields)
+        for col, widget in enumerate(fields):
+            self.supplier_table.setCellWidget(row, col, widget)
+
+    def _import_supplier_quotes(self) -> None:
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "Import supplier quotes", "",
+            "Supplier files (*.csv *.xlsx *.xlsm);;CSV files (*.csv);;Excel files (*.xlsx *.xlsm)",
+        )
+        if not file_path:
+            return
+        try:
+            if Path(file_path).suffix.lower() == ".csv":
+                imported = load_supplier_quotes_csv(file_path)
+            else:
+                imported = load_supplier_quotes_excel(file_path)
+            quotes = [
+                DecimalSupplierQuote(
+                    supplier=q.supplier, currency=q.currency,
+                    goods_cost=str(q.goods_cost), freight=str(q.freight),
+                    insurance=str(q.insurance), duty_rate=str(q.duty_rate),
+                    other_fees=str(q.other_fees),
+                )
+                for q in imported
+            ]
+            self.supplier_table.setRowCount(max(3, len(quotes)))
+            self.supplier_fields = []
+            for row in range(self.supplier_table.rowCount()):
+                self._add_supplier_row(row, quotes[row] if row < len(quotes) else None)
+            self.store.save_supplier_quotes(quotes)
+            QMessageBox.information(self, "Import complete", f"Imported and saved {len(quotes)} supplier quote(s).")
+        except (ValueError, OSError, ImportError) as exc:
+            QMessageBox.warning(self, "Import failed", str(exc))
+
     def _compare_suppliers(self) -> None:
         quotes: list[DecimalSupplierQuote] = []
         try:
-            for name, currency, goods, freight, insurance, duty in self.supplier_fields:
+            for name, currency, goods, freight, insurance, duty, other_fees in self.supplier_fields:
                 supplier_name = name.text().strip()
                 if not supplier_name:
                     continue
@@ -253,12 +298,14 @@ class MainWindow(QMainWindow):
                     freight=Decimal(str(freight.value())),
                     insurance=Decimal(str(insurance.value())),
                     duty_rate=Decimal(str(duty.value())) / Decimal("100"),
+                    other_fees=Decimal(str(other_fees.value())),
                 ))
             results = compare_suppliers_decimal(quotes)
         except (ValueError, InvalidOperation) as exc:
             QMessageBox.warning(self, "Cannot compare suppliers", str(exc))
             return
 
+        self.store.save_supplier_quotes(quotes)
         self.supplier_results.setRowCount(len(results))
         for row, result in enumerate(results):
             values = (str(row + 1), result.supplier, f"{result.landed_cost.total:,.2f} {result.currency}")
@@ -266,3 +313,38 @@ class MainWindow(QMainWindow):
                 item = QTableWidgetItem(value)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.supplier_results.setItem(row, col, item)
+
+    def _overview_page(self) -> QWidget:
+        page, layout = self._page_shell(
+            "Overview", "Your recent calculations are saved locally on this computer."
+        )
+        card, card_layout = panel()
+        self.history_table = QTableWidget(0, 4)
+        self.history_table.setHorizontalHeaderLabels(["Date (UTC)", "Type", "Currency", "Total"])
+        self.history_table.verticalHeader().setVisible(False)
+        self.history_table.setMinimumHeight(280)
+        card_layout.addWidget(self.history_table)
+        refresh = QPushButton("Refresh history")
+        refresh.clicked.connect(self._refresh_history)
+        card_layout.addWidget(refresh, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(card)
+        layout.addStretch()
+        self._refresh_history()
+        return page
+
+    def _refresh_history(self) -> None:
+        if not hasattr(self, "history_table"):
+            return
+        records = self.store.list_calculations(100)
+        self.history_table.setRowCount(len(records))
+        for row, record in enumerate(records):
+            values = (
+                str(record["created_at"])[:19].replace("T", " "),
+                "Import cost",
+                str(record["currency"]),
+                f'{record["total"]} {record["currency"]}',
+            )
+            for col, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.history_table.setItem(row, col, item)
