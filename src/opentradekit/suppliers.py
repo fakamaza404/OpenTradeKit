@@ -1,6 +1,7 @@
 """Supplier quote comparison and currency conversion."""
 
 from dataclasses import dataclass
+import json
 from datetime import date, datetime, timezone
 from decimal import Decimal, DecimalException, InvalidOperation
 from math import isfinite
@@ -539,3 +540,132 @@ def compare_suppliers_in_currency_decimal(
         )
         results.append(DecimalSupplierComparison(supplier, target, landed, conversion))
     return sorted(results, key=lambda item: item.landed_cost.total)
+
+
+
+def export_supplier_quotes_json(quotes: Iterable[SupplierQuote | DecimalSupplierQuote], file_path: str) -> None:
+    """Export homogeneous supplier quotes to a versioned UTF-8 JSON file.
+
+    Monetary values are stored as decimal strings. The schema records whether
+    the imported records should use the float or Decimal quote model.
+    """
+    quote_list = list(quotes)
+    if not quote_list:
+        raise ValueError("at least one supplier quote is required")
+    if all(isinstance(item, SupplierQuote) for item in quote_list):
+        quote_type = "float"
+    elif all(isinstance(item, DecimalSupplierQuote) for item in quote_list):
+        quote_type = "decimal"
+    else:
+        raise ValueError("quotes must all use the same supplier quote type")
+
+    records = []
+    for quote in quote_list:
+        if quote_type == "decimal":
+            _validate_decimal_quote(quote)
+        else:
+            if not isinstance(quote.supplier, str) or not quote.supplier.strip():
+                raise ValueError("supplier name must not be empty")
+            if not isinstance(quote.currency, str):
+                raise ValueError("currency must be a three-letter ASCII code")
+            currency = quote.currency.strip().upper()
+            if len(currency) != 3 or not currency.isascii() or not currency.isalpha():
+                raise ValueError("currency must be a three-letter ASCII code")
+            calculate_landed_cost(
+                goods_cost=quote.goods_cost, freight=quote.freight,
+                insurance=quote.insurance, duty_rate=quote.duty_rate,
+                other_fees=quote.other_fees,
+            )
+        records.append({
+            "supplier": quote.supplier.strip(),
+            "currency": quote.currency.strip().upper(),
+            "goods_cost": str(quote.goods_cost),
+            "freight": str(quote.freight),
+            "insurance": str(quote.insurance),
+            "duty_rate": str(quote.duty_rate),
+            "other_fees": str(quote.other_fees),
+        })
+
+    payload = {"schema_version": 1, "quote_type": quote_type, "quotes": records}
+    with open(file_path, "w", encoding="utf-8", newline="\\n") as stream:
+        json.dump(payload, stream, ensure_ascii=False, indent=2, allow_nan=False)
+        stream.write("\\n")
+
+
+def load_supplier_quotes_json(file_path: str) -> list[SupplierQuote] | list[DecimalSupplierQuote]:
+    """Load version-1 supplier quote JSON with strict schema validation."""
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON object key: {key}")
+            result[key] = value
+        return result
+
+    def reject_constant(value):
+        raise ValueError(f"invalid JSON numeric constant: {value}")
+
+    try:
+        with open(file_path, "r", encoding="utf-8") as stream:
+            payload = json.load(
+                stream, object_pairs_hook=unique_object, parse_constant=reject_constant
+            )
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError(f"invalid supplier quote JSON: {exc}") from exc
+
+    if not isinstance(payload, dict) or set(payload) != {"schema_version", "quote_type", "quotes"}:
+        raise ValueError("supplier quote JSON must contain schema_version, quote_type, and quotes")
+    if type(payload["schema_version"]) is not int or payload["schema_version"] != 1:
+        raise ValueError("unsupported supplier quote JSON schema_version; expected 1")
+    quote_type = payload["quote_type"]
+    if quote_type not in {"float", "decimal"}:
+        raise ValueError("quote_type must be 'float' or 'decimal'")
+    if not isinstance(payload["quotes"], list) or not payload["quotes"]:
+        raise ValueError("quotes must be a non-empty JSON array")
+
+    fields = {
+        "supplier", "currency", "goods_cost", "freight", "insurance",
+        "duty_rate", "other_fees",
+    }
+    result = []
+    for index, raw in enumerate(payload["quotes"], start=1):
+        if not isinstance(raw, dict) or set(raw) != fields:
+            raise ValueError(f"quote {index} has missing or unknown fields")
+        for field in ("supplier", "currency", "goods_cost", "freight",
+                      "insurance", "duty_rate", "other_fees"):
+            if not isinstance(raw[field], str):
+                raise ValueError(f"quote {index} field {field} must be a string")
+        try:
+            if quote_type == "decimal":
+                quote = DecimalSupplierQuote(
+                    supplier=raw["supplier"], currency=raw["currency"],
+                    goods_cost=raw["goods_cost"], freight=raw["freight"],
+                    insurance=raw["insurance"], duty_rate=raw["duty_rate"],
+                    other_fees=raw["other_fees"],
+                )
+                _validate_decimal_quote(quote)
+            else:
+                quote = SupplierQuote(
+                    supplier=raw["supplier"], currency=raw["currency"],
+                    goods_cost=float(raw["goods_cost"]), freight=float(raw["freight"]),
+                    insurance=float(raw["insurance"]), duty_rate=float(raw["duty_rate"]),
+                    other_fees=float(raw["other_fees"]),
+                )
+                if not quote.supplier.strip():
+                    raise ValueError("supplier name must not be empty")
+                currency = quote.currency.strip().upper()
+                if len(currency) != 3 or not currency.isascii() or not currency.isalpha():
+                    raise ValueError("currency must be a three-letter ASCII code")
+                calculate_landed_cost(
+                    goods_cost=quote.goods_cost, freight=quote.freight,
+                    insurance=quote.insurance, duty_rate=quote.duty_rate,
+                    other_fees=quote.other_fees,
+                )
+                quote = SupplierQuote(
+                    quote.supplier.strip(), currency, quote.goods_cost,
+                    quote.freight, quote.insurance, quote.duty_rate, quote.other_fees,
+                )
+        except (TypeError, ValueError, InvalidOperation, OverflowError) as exc:
+            raise ValueError(f"invalid supplier quote JSON record {index}: {exc}") from exc
+        result.append(quote)
+    return result
