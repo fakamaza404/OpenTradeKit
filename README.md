@@ -4,6 +4,10 @@ A small, open-source Python toolkit for transparent import-cost and trade-margin
 
 > OpenTradeKit does not provide legal, customs, tax, or financial advice. It calculates from rates and amounts supplied by the user; verify local rules with the relevant authorities.
 
+## Project roadmap
+
+See [ROADMAP.md](ROADMAP.md) for completed MVP capabilities, remaining release-readiness work, and post-MVP priorities.
+
 ## Current scope
 
 - Calculate landed cost from item cost, freight, insurance, duty, and other fees.
