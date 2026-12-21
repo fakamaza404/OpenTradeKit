@@ -45,3 +45,17 @@ def test_margin_can_be_negative():
 def test_margin_rejects_zero_selling_price():
     with pytest.raises(ValueError):
         calculate_margin(cost=10, selling_price=0)
+
+
+
+def test_landed_cost_rejects_overflow_in_total():
+    with pytest.raises(ValueError, match="finite"):
+        calculate_landed_cost(
+            goods_cost=1e308,
+            freight=1e308,
+        )
+
+
+def test_margin_rejects_overflow_in_profit():
+    with pytest.raises(ValueError, match="finite"):
+        calculate_margin(cost=1e308, selling_price=1e308 * 1.9)
