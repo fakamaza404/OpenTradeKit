@@ -200,3 +200,72 @@ class LocalStore:
                     (project_id, limit),
                 ).fetchall()
         return [dict(row) for row in rows]
+
+
+    @staticmethod
+    def _validate_database(path: Path) -> None:
+        """Reject files that are not intact OpenTradeKit databases."""
+        try:
+            with sqlite3.connect(f"file:{path.resolve().as_posix()}?mode=ro", uri=True) as connection:
+                integrity = connection.execute("PRAGMA integrity_check").fetchone()
+                if integrity is None or integrity[0] != "ok":
+                    raise ValueError("database integrity check failed")
+                tables = {
+                    row[0] for row in connection.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    )
+                }
+                required = {"projects", "calculations", "supplier_quotes"}
+                if not required.issubset(tables):
+                    raise ValueError("file is missing required OpenTradeKit tables")
+                expected = {
+                    "projects": {"id", "name", "description", "created_at", "updated_at"},
+                    "calculations": {"id", "created_at", "currency", "inputs_json", "total", "project_id"},
+                    "supplier_quotes": {"id", "created_at", "supplier", "currency", "goods_cost",
+                                        "freight", "insurance", "duty_rate", "other_fees", "project_id"},
+                }
+                for table, columns in expected.items():
+                    actual = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
+                    if not columns.issubset(actual):
+                        raise ValueError(f"table {table} has an unsupported schema")
+        except sqlite3.DatabaseError as exc:
+            raise ValueError("file is not a valid SQLite database") from exc
+
+    def backup_to(self, destination: str | Path) -> Path:
+        """Create a consistent SQLite backup at destination."""
+        target = Path(destination).expanduser().resolve()
+        source = self.database_path.resolve()
+        if target == source:
+            raise ValueError("backup destination cannot be the active database")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            raise FileExistsError(f"backup file already exists: {target}")
+        try:
+            with self._connect() as source_connection:
+                with sqlite3.connect(target) as target_connection:
+                    source_connection.backup(target_connection)
+            self._validate_database(target)
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
+        return target
+
+    def restore_from(self, backup: str | Path) -> None:
+        """Replace the active database only after validating a backup copy."""
+        source = Path(backup).expanduser().resolve()
+        target = self.database_path.resolve()
+        if source == target:
+            raise ValueError("select a backup file, not the active database")
+        if not source.is_file():
+            raise FileNotFoundError(source)
+        self._validate_database(source)
+        temporary = target.with_name(target.name + ".restore.tmp")
+        temporary.unlink(missing_ok=True)
+        try:
+            with sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True) as source_connection:
+                with sqlite3.connect(temporary) as temporary_connection:
+                    source_connection.backup(temporary_connection)
+            self._validate_database(temporary)
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
