@@ -120,3 +120,29 @@ def test_update_calculation_rejects_missing_record_and_invalid_project(tmp_path)
     with pytest.raises(ValueError, match="calculation was not found"):
         store.update_calculation(999, currency="USD", inputs={}, total="0")
     assert store.list_calculations()[0]["total"] == "100"
+
+
+def test_delete_calculation_removes_only_selected_record(tmp_path):
+    store = LocalStore(tmp_path / "opentradekit.sqlite3")
+    first_id = store.save_calculation(
+        currency="USD", inputs={"goods_cost": "100"}, total="100"
+    )
+    second_id = store.save_calculation(
+        currency="EUR", inputs={"goods_cost": "200"}, total="200"
+    )
+    store.save_supplier_quotes([
+        DecimalSupplierQuote("Supplier A", "USD", "100")
+    ])
+
+    store.delete_calculation(first_id)
+
+    records = store.list_calculations()
+    assert [record["id"] for record in records] == [second_id]
+    assert len(store.list_supplier_quotes()) == 1
+
+
+def test_delete_calculation_rejects_missing_record(tmp_path):
+    store = LocalStore(tmp_path / "opentradekit.sqlite3")
+
+    with pytest.raises(ValueError, match="calculation was not found"):
+        store.delete_calculation(999)
