@@ -948,9 +948,12 @@ class MainWindow(QMainWindow):
         details.clicked.connect(self._show_selected_history_details)
         load_calculation = QPushButton("Load calculation into calculator")
         load_calculation.clicked.connect(self._load_selected_calculation)
+        delete_calculation = QPushButton("Delete selected calculation")
+        delete_calculation.clicked.connect(self._delete_selected_calculation)
         actions.addWidget(refresh)
         actions.addWidget(details)
         actions.addWidget(load_calculation)
+        actions.addWidget(delete_calculation)
         actions.addStretch()
         card_layout.addLayout(actions)
         layout.addWidget(card)
@@ -1045,6 +1048,41 @@ class MainWindow(QMainWindow):
         self.pages.setCurrentIndex(1)
         self.cost_result.setText("—")
         self.cost_breakdown.setText("Saved values loaded. Select Calculate landed cost to run the calculation again.")
+
+    def _delete_selected_calculation(self) -> None:
+        row = self.history_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "Select a record", "Select a calculation first.")
+            return
+        item = self.history_table.item(row, 0)
+        record = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if not record or record.get("kind") != "calculation":
+            QMessageBox.information(
+                self, "Cannot delete record",
+                "This action deletes Import Cost calculations only. Supplier quotes are not affected.",
+            )
+            return
+        calculation_id = int(record["data"]["id"])
+        answer = QMessageBox.question(
+            self, "Delete calculation?",
+            f"Delete saved calculation #{calculation_id}? This cannot be undone.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.store.delete_calculation(calculation_id)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Cannot delete calculation", str(exc))
+            return
+        if self.loaded_calculation_id == calculation_id:
+            self.loaded_calculation_id = None
+            self.loaded_calculation_status.setText("No saved calculation is being edited.")
+            self.save_changes_button.setEnabled(False)
+            self.save_as_new_button.setEnabled(False)
+        self._refresh_history()
+        QMessageBox.information(self, "Calculation deleted", f"Calculation #{calculation_id} was deleted.")
 
     def _show_selected_history_details(self) -> None:
         row = self.history_table.currentRow()
