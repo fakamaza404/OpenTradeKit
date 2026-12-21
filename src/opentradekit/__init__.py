@@ -44,6 +44,7 @@ from .shipment import (
 from .pdf_io import export_trade_document_pdf
 from .excel_io import (
     load_supplier_quotes_excel,
+    load_trade_document_excel,
     save_supplier_comparisons_excel,
     save_normalized_supplier_comparisons_excel,
     save_trade_document_excel,
@@ -95,6 +96,7 @@ __all__ = [
     "convert_supplier_quote_with_rate",
     "load_supplier_quotes_csv",
     "load_supplier_quotes_excel",
+    "load_trade_document_excel",
     "load_quote_conversions_csv",
     "save_supplier_comparisons_csv",
     "save_supplier_comparisons_excel",
