@@ -431,3 +431,15 @@ def test_dated_conversion_rejects_non_string_quote_currency():
     )
     with pytest.raises(ValueError, match="source currency"):
         convert_supplier_quote_with_rate(quote, exchange_rate=rate)
+
+
+def test_quote_conversion_rejects_boolean_exchange_rate():
+    quote = SupplierQuote("Supplier A", "USD", 100)
+    with pytest.raises(ValueError, match="exchange_rate"):
+        convert_supplier_quote(quote, target_currency="EUR", exchange_rate=True)
+
+
+def test_quote_conversion_rejects_empty_supplier_name():
+    quote = SupplierQuote("", "USD", 100)
+    with pytest.raises(ValueError, match="supplier"):
+        convert_supplier_quote(quote, target_currency="EUR", exchange_rate=0.9)
