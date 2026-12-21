@@ -1,10 +1,14 @@
 """OpenTradeKit: small, transparent trade calculations."""
 
 from .calculations import (
+    DecimalLandedCost,
+    DecimalMargin,
     LandedCost,
     Margin,
     calculate_landed_cost,
+    calculate_landed_cost_decimal,
     calculate_margin,
+    calculate_margin_decimal,
 )
 from .suppliers import (
     SupplierComparison,
@@ -31,6 +35,8 @@ from .csv_io import (
 
 __all__ = [
     "ExchangeRate",
+    "DecimalLandedCost",
+    "DecimalMargin",
     "LandedCost",
     "Margin",
     "SupplierComparison",
@@ -39,7 +45,9 @@ __all__ = [
     "SupplierQuoteConversion",
     "get_exchange_rate",
     "calculate_landed_cost",
+    "calculate_landed_cost_decimal",
     "calculate_margin",
+    "calculate_margin_decimal",
     "compare_suppliers",
     "compare_suppliers_in_currency",
     "convert_supplier_quote",
