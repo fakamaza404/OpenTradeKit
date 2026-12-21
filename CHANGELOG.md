@@ -8,6 +8,7 @@ versions will be added when a release is published.
 ## [Unreleased]
 
 ### Added
+- Validated CSV import for commercial invoices, proforma invoices, and packing lists, including line-total and repeated-header checks.
 - Optional ReportLab PDF export for invoices and packing lists, with multi-page tables and configurable TrueType fonts.
 - Formatted Excel export for commercial invoices, proforma invoices, and packing lists.
 - Structured trade-document data models for commercial invoices, proforma invoices, and packing lists, with validated line items and CSV export.
