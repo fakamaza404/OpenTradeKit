@@ -211,6 +211,43 @@ class LocalStore:
             )
         return len(values)
 
+    def update_supplier_quote(
+        self, quote_id: int, *, supplier: str, currency: str, goods_cost: str,
+        freight: str, insurance: str, duty_rate: str, other_fees: str,
+    ) -> None:
+        """Update one saved supplier offer while preserving its original date and project."""
+        if not isinstance(supplier, str) or not supplier.strip():
+            raise ValueError("supplier name is required")
+        if not isinstance(currency, str) or len(currency.strip()) != 3 or not currency.strip().isascii() or not currency.strip().isalpha():
+            raise ValueError("currency must be a three-letter code")
+        values = (goods_cost, freight, insurance, duty_rate, other_fees)
+        try:
+            from decimal import Decimal, InvalidOperation
+            parsed = [Decimal(str(value)) for value in values]
+        except (InvalidOperation, TypeError, ValueError) as exc:
+            raise ValueError("quote amounts must be valid numbers") from exc
+        if any(not value.is_finite() or value < 0 for value in parsed):
+            raise ValueError("quote amounts must be finite and non-negative")
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """UPDATE supplier_quotes
+                   SET supplier = ?, currency = ?, goods_cost = ?, freight = ?,
+                       insurance = ?, duty_rate = ?, other_fees = ?
+                   WHERE id = ?""",
+                (supplier.strip(), currency.strip().upper(), *(str(value) for value in parsed), quote_id),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("supplier quote was not found")
+
+    def delete_supplier_quote(self, quote_id: int) -> None:
+        """Delete one saved supplier offer by its database ID."""
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM supplier_quotes WHERE id = ?", (quote_id,)
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("supplier quote was not found")
+
     def list_supplier_quotes(
         self, limit: int = 500, *, project_id: int | None = None,
     ) -> list[dict[str, str | int | None]]:
