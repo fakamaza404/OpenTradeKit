@@ -1,4 +1,3 @@
-
 """CSV import and export helpers for supplier comparisons."""
 
 import csv
@@ -30,7 +29,16 @@ def load_supplier_quotes_csv(
         if reader.fieldnames is None:
             raise ValueError("CSV file is empty or has no header")
 
-        missing = REQUIRED_COLUMNS - set(reader.fieldnames)
+        fieldnames = [name.strip() for name in reader.fieldnames]
+        if any(not name for name in fieldnames):
+            raise ValueError("CSV header contains an empty column name")
+
+        if len(fieldnames) != len(set(fieldnames)):
+            raise ValueError("CSV header contains duplicate column names")
+
+        reader.fieldnames = fieldnames
+
+        missing = REQUIRED_COLUMNS - set(fieldnames)
         if missing:
             raise ValueError(
                 f"Missing required CSV columns: {', '.join(sorted(missing))}"
@@ -38,11 +46,16 @@ def load_supplier_quotes_csv(
 
         for row_number, row in enumerate(reader, start=2):
             if not row or not any(
-                value and value.strip() for value in row.values() if value
+                value is not None and value.strip()
+                for value in row.values()
+                if isinstance(value, str)
             ):
                 continue
 
             try:
+                if row.get(None):
+                    raise ValueError("row contains more values than the header")
+
                 supplier = (row.get("supplier") or "").strip()
                 currency = (row.get("currency") or "").strip()
 
@@ -57,7 +70,7 @@ def load_supplier_quotes_csv(
                     raw_value = row.get(column)
                     values[column] = (
                         float(raw_value)
-                        if raw_value and raw_value.strip()
+                        if raw_value is not None and raw_value.strip()
                         else default
                     )
 
