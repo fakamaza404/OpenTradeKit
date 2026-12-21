@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 from datetime import date
 import csv
+import sqlite3
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QStandardPaths
@@ -514,7 +515,7 @@ class MainWindow(QMainWindow):
             if destination.suffix.lower() not in {".sqlite3", ".db"}:
                 destination = destination.with_suffix(".sqlite3")
             self.store.backup_to(destination)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, sqlite3.Error) as exc:
             QMessageBox.warning(self, "Backup failed", str(exc))
             return
         QMessageBox.information(self, "Backup created", f"Database backup saved to:\\n{destination}")
@@ -537,7 +538,7 @@ class MainWindow(QMainWindow):
             return
         try:
             self.store.restore_from(file_path)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, sqlite3.Error) as exc:
             QMessageBox.warning(self, "Restore failed", str(exc))
             return
         self._refresh_projects()
