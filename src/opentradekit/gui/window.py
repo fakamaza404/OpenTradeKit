@@ -518,7 +518,7 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError, sqlite3.Error) as exc:
             QMessageBox.warning(self, "Backup failed", str(exc))
             return
-        QMessageBox.information(self, "Backup created", f"Database backup saved to:\\n{destination}")
+        QMessageBox.information(self, "Backup created", f"Database backup saved to:\n{destination}")
 
     def _restore_database(self) -> None:
         file_path, _ = QFileDialog.getOpenFileName(
@@ -545,7 +545,7 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError, sqlite3.Error) as exc:
             QMessageBox.warning(
                 self, "Restore failed",
-                f"{exc}\\n\\nThe current database was not intentionally discarded. "
+                f"{exc}\n\nThe current database was not intentionally discarded. "
                 f"Safety backup: {safety_backup if safety_backup.exists() else 'not created'}",
             )
             return
@@ -553,7 +553,7 @@ class MainWindow(QMainWindow):
         self._refresh_history()
         QMessageBox.information(
             self, "Restore complete",
-            f"The local database has been restored.\\nA backup of the previous database was saved to:\\n{safety_backup}",
+            f"The local database has been restored.\nA backup of the previous database was saved to:\n{safety_backup}",
         )
 
     def _refresh_project_selectors(self) -> None:
