@@ -58,7 +58,12 @@ def calculate_landed_cost(
     fees = _non_negative("other_fees", other_fees)
     rate = _rate("duty_rate", duty_rate)
     duty = (goods + shipping + cover) * rate
-    return LandedCost(goods, shipping, cover, duty, fees)
+    if not isfinite(duty):
+        raise ValueError("calculated duty must be finite")
+    result = LandedCost(goods, shipping, cover, duty, fees)
+    if not isfinite(result.total):
+        raise ValueError("total landed cost must be finite")
+    return result
 
 
 def calculate_margin(*, cost: float, selling_price: float) -> Margin:
@@ -70,4 +75,8 @@ def calculate_margin(*, cost: float, selling_price: float) -> Margin:
     profit = price - base_cost
     margin_percent = (profit / price) * 100
     markup_percent = (profit / base_cost) * 100 if base_cost else float("inf")
+    if not isfinite(profit) or not isfinite(margin_percent):
+        raise ValueError("calculated profit and margin must be finite")
+    if base_cost and not isfinite(markup_percent):
+        raise ValueError("calculated markup must be finite")
     return Margin(base_cost, price, profit, margin_percent, markup_percent)
