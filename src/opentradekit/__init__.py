@@ -28,6 +28,12 @@ from .suppliers import (
 )
 from .exchange_rates import ExchangeRate, get_exchange_rate
 from .incoterms import IncotermRule, get_incoterm, list_incoterms
+from .trade_documents import (
+    TradeDocument,
+    TradeLineItem,
+    TradeParty,
+    export_trade_document_csv,
+)
 from .shipment import (
     ShipmentCharge,
     ShipmentLine,
@@ -49,6 +55,10 @@ from .csv_io import (
 __all__ = [
     "ExchangeRate",
     "IncotermRule",
+    "TradeDocument",
+    "TradeLineItem",
+    "TradeParty",
+    "export_trade_document_csv",
     "get_incoterm",
     "list_incoterms",
     "ShipmentCharge",
