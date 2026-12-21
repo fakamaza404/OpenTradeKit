@@ -134,7 +134,7 @@ def export_trade_document_pdf(
                 p(f"{item.unit_price} {document.currency}", "OTKSmall"),
                 p(f"{item.line_total} {document.currency}", "OTKSmall"),
                 p(item.hs_code or "—", "OTKSmall"), p(item.country_of_origin or "—", "OTKSmall")])
-            widths = [9*mm, 52*mm, 18*mm, 13*mm, 29*mm, 29*mm, 20*mm, 24*mm]
+            widths = [9*mm, 48*mm, 16*mm, 12*mm, 25*mm, 25*mm, 20*mm, 22*mm]
 
     lines = Table(rows, colWidths=widths, repeatRows=1)
     lines.setStyle(TableStyle([
