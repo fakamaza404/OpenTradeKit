@@ -40,6 +40,7 @@ from .shipment import (
     ShipmentLineAllocation,
     allocate_shipment_charges,
 )
+from .pdf_io import export_trade_document_pdf
 from .excel_io import (
     load_supplier_quotes_excel,
     save_supplier_comparisons_excel,
@@ -60,6 +61,7 @@ __all__ = [
     "TradeLineItem",
     "TradeParty",
     "export_trade_document_csv",
+    "export_trade_document_pdf",
     "get_incoterm",
     "list_incoterms",
     "ShipmentCharge",
