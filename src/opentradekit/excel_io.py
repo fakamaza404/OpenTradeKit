@@ -578,11 +578,6 @@ def load_trade_document_excel(
                     continue
                 raise ValueError(f"Missing line number in Excel row {row_number}")
             if isinstance(values[0], str) and values[0].startswith("Prepared from supplied"):
-                    break
-                if values[1] is not None or any(value is not None for value in values[2:]):
-                    raise ValueError(f"Missing line number in Excel row {row_number}")
-                continue
-            if isinstance(values[0], str) and values[0].startswith("Prepared from supplied"):
                 break
             if not isinstance(values[0], int) or isinstance(values[0], bool) or values[0] != len(items) + 1:
                 raise ValueError(f"Invalid line number in Excel row {row_number}")
