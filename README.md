@@ -335,6 +335,8 @@ from opentradekit import (
     TradeLineItem,
     TradeParty,
     export_trade_document_csv,
+    export_trade_document_json,
+    import_trade_document_json,
 )
 
 seller = TradeParty("Exporter Ltd", "1 Export Road, Shenzhen", "China")
@@ -362,6 +364,9 @@ invoice = TradeDocument(
 
 print(invoice.total_amount)
 export_trade_document_csv(invoice, "commercial_invoice_data.csv")
+export_trade_document_json(invoice, "commercial_invoice.json")
+restored = import_trade_document_json("commercial_invoice.json")
+assert restored == invoice
 ```
 
 Use `document_type="proforma_invoice"` for a proforma invoice. For a
