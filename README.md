@@ -376,6 +376,22 @@ Verify these with the contract, customs broker, bank, and relevant authorities.
 CSV export produces structured line-level data, not a formatted or signed
 commercial document. PDF/Excel document layouts, signatures, seals, and
 jurisdiction-specific declarations are not currently generated.
+### Import trade documents from CSV
+
+Reload a previously exported document and reconstruct its validated data model:
+
+```python
+from opentradekit import import_trade_document_csv
+
+document = import_trade_document_csv("commercial_invoice_data.csv")
+print(document.document_number, document.total_amount)
+```
+
+The importer expects the complete schema produced by
+`export_trade_document_csv`. It checks repeated document metadata, sequential
+line numbers, numeric fields, and each exported line total. It reconstructs
+the `TradeDocument` data model but does not verify CSV authenticity or replace
+original signed commercial records.
 
 ### Export trade documents to PDF
 
