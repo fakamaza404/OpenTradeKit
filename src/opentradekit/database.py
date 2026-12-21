@@ -159,6 +159,15 @@ class LocalStore:
             if cursor.rowcount == 0:
                 raise ValueError("calculation was not found")
 
+    def delete_calculation(self, calculation_id: int) -> None:
+        """Delete one saved calculation by its database ID."""
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM calculations WHERE id = ?", (calculation_id,)
+            )
+            if cursor.rowcount == 0:
+                raise ValueError("calculation was not found")
+
     def list_calculations(
         self, limit: int = 100, *, project_id: int | None = None,
     ) -> list[dict[str, str | int | None]]:
