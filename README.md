@@ -12,6 +12,7 @@ A small, open-source Python toolkit for transparent import-cost and trade-margin
 - Convert supplier quote amounts using an exchange rate supplied by the user.
 - Import supplier quotes from CSV or Excel and export comparison results to CSV or Excel.
 - Keep calculations deterministic and easy to test.
+- Include inline type information for Python type checkers (PEP 561).
 
 ## Quick start
 
