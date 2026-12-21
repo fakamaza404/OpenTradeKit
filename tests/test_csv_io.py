@@ -6,6 +6,7 @@ from opentradekit import (
     SupplierQuote,
     compare_suppliers,
     load_supplier_quotes_csv,
+    load_quote_conversions_csv,
     save_supplier_comparisons_csv,
     ExchangeRate,
     convert_supplier_quote_with_rate,
@@ -211,3 +212,85 @@ def test_save_quote_conversions_csv_rejects_invalid_items(tmp_path):
 
     with pytest.raises(ValueError, match="SupplierQuoteConversion"):
         save_quote_conversions_csv([object()], file_path)
+
+
+
+def test_load_quote_conversions_csv_round_trip(tmp_path):
+    from datetime import date, datetime, timezone
+
+    quote = SupplierQuote(
+        "Supplier A", "USD", 1000, freight=100, insurance=10,
+        duty_rate=0.05, other_fees=20,
+    )
+    rate = ExchangeRate(
+        base_currency="USD",
+        quote_currency="CNY",
+        rate=7.1,
+        rate_date=date(2026, 12, 18),
+        fetched_at=datetime(2026, 12, 21, 8, 30, tzinfo=timezone.utc),
+        source="Frankfurter",
+    )
+    original_record = convert_supplier_quote_with_rate(
+        quote, exchange_rate=rate
+    )
+    file_path = tmp_path / "conversions.csv"
+
+    save_quote_conversions_csv([original_record], file_path)
+    loaded = load_quote_conversions_csv(file_path)
+
+    assert len(loaded) == 1
+    assert loaded[0].original_quote == quote
+    assert loaded[0].converted_quote == original_record.converted_quote
+    assert loaded[0].exchange_rate == rate
+
+
+def test_load_quote_conversions_csv_rejects_tampered_amount(tmp_path):
+    from datetime import date, datetime, timezone
+
+    quote = SupplierQuote("Supplier A", "USD", 1000)
+    rate = ExchangeRate(
+        base_currency="USD",
+        quote_currency="CNY",
+        rate=7.1,
+        rate_date=date(2026, 12, 18),
+        fetched_at=datetime(2026, 12, 21, tzinfo=timezone.utc),
+        source="Frankfurter",
+    )
+    record = convert_supplier_quote_with_rate(quote, exchange_rate=rate)
+    file_path = tmp_path / "conversions.csv"
+    save_quote_conversions_csv([record], file_path)
+
+    content = file_path.read_text(encoding="utf-8")
+    file_path.write_text(
+        content.replace("7100.0", "7101.0"), encoding="utf-8"
+    )
+
+    with pytest.raises(ValueError, match="converted_goods_cost"):
+        load_quote_conversions_csv(file_path)
+
+
+def test_load_quote_conversions_csv_rejects_timezone_naive_timestamp(tmp_path):
+    from datetime import date, datetime, timezone
+
+    quote = SupplierQuote("Supplier A", "USD", 1000)
+    rate = ExchangeRate(
+        base_currency="USD",
+        quote_currency="CNY",
+        rate=7.1,
+        rate_date=date(2026, 12, 18),
+        fetched_at=datetime(2026, 12, 21, tzinfo=timezone.utc),
+        source="Frankfurter",
+    )
+    file_path = tmp_path / "conversions.csv"
+    save_quote_conversions_csv(
+        [convert_supplier_quote_with_rate(quote, exchange_rate=rate)],
+        file_path,
+    )
+    content = file_path.read_text(encoding="utf-8")
+    file_path.write_text(
+        content.replace("2026-12-21T00:00:00+00:00", "2026-12-21T00:00:00"),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="timezone"):
+        load_quote_conversions_csv(file_path)
