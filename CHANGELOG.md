@@ -8,6 +8,7 @@ versions will be added when a release is published.
 ## [Unreleased]
 
 ### Added
+- Structured trade-document data models for commercial invoices, proforma invoices, and packing lists, with validated line items and CSV export.
 - Incoterms 2020 reference profiles and lookup/filter helpers for all 11 rules.
 - Decimal-based allocation of shared shipment charges by value, quantity, weight, volume, or equal share.
 - Float- and Decimal-based landed-cost and margin calculations.
