@@ -301,8 +301,8 @@ def test_load_quote_conversions_csv_rejects_timezone_naive_timestamp(tmp_path):
 def test_load_supplier_quotes_csv_rejects_non_finite_or_negative_amounts(tmp_path, amount):
     path = tmp_path / "invalid_amount.csv"
     path.write_text(
-        "supplier,currency,goods_cost\\n"
-        f"Supplier A,USD,{amount}\\n",
+        "supplier,currency,goods_cost\n"
+        f"Supplier A,USD,{amount}\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="row 2"):
