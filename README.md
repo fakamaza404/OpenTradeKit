@@ -246,6 +246,35 @@ for result in ranked:
 
 Available functions are `convert_supplier_quote_decimal`, `compare_suppliers_decimal`, and `compare_suppliers_in_currency_decimal`. The mixed-currency comparison expects a direct source-to-target rate for every source currency; it does not chain cross-rates. Duty rates remain percentages and are not converted. Decimal results are not rounded automatically, and division precision (where applicable) follows the active Decimal context. The rate dictionary stores numeric rates, not dated provider records; use the existing float-based `ExchangeRate` workflow when you need Frankfurter date/source provenance and CSV/Excel audit exports. Decimal supplier quotes are not currently supported by the existing CSV/Excel import/export functions.
 
+## Supplier quote JSON import and export
+
+Supplier quotes can be exchanged as versioned JSON. The file records whether
+quotes use the existing float model or the exact `DecimalSupplierQuote`
+model. Monetary values are serialized as strings; Decimal values retain their
+precision on round trip.
+
+```python
+from opentradekit import (
+    DecimalSupplierQuote,
+    export_supplier_quotes_json,
+    load_supplier_quotes_json,
+)
+
+quotes = [
+    DecimalSupplierQuote("Supplier A", "USD", "1250.0001", freight="35.25"),
+    DecimalSupplierQuote("Supplier B", "USD", "1210.50", freight="80"),
+]
+
+export_supplier_quotes_json(quotes, "supplier_quotes.json")
+restored_quotes = load_supplier_quotes_json("supplier_quotes.json")
+```
+
+The importer validates the schema version, quote type, required fields,
+currency format, and numeric values. It rejects duplicate JSON keys,
+unknown/missing fields, empty quote lists, and mixed float/Decimal collections.
+The format is OpenTradeKit's own interchange schema; it is not a universal
+supplier-platform standard.
+
 ## Shipment charge allocation
 
 Use `allocate_shipment_charges` to distribute shared shipment costs across
