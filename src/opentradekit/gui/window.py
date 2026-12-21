@@ -476,9 +476,73 @@ class MainWindow(QMainWindow):
             buttons.addWidget(button)
         card_layout.addLayout(buttons)
         layout.addWidget(card)
+
+        data_card, data_layout = panel()
+        data_title = QLabel("Database backup and restore")
+        data_title.setStyleSheet("font-size: 17px; font-weight: 700;")
+        data_layout.addWidget(data_title)
+        data_note = QLabel(
+            "Back up projects, calculations and supplier quotes to a file. "
+            "Restoring replaces the current local database."
+        )
+        data_note.setWordWrap(True)
+        data_note.setObjectName("muted")
+        data_layout.addWidget(data_note)
+        data_buttons = QHBoxLayout()
+        backup_button = QPushButton("Create backup")
+        backup_button.clicked.connect(self._backup_database)
+        restore_button = QPushButton("Restore backup")
+        restore_button.clicked.connect(self._restore_database)
+        data_buttons.addWidget(backup_button)
+        data_buttons.addWidget(restore_button)
+        data_layout.addLayout(data_buttons)
+        layout.addWidget(data_card)
+
         layout.addStretch()
         self._refresh_projects()
         return page
+
+    def _backup_database(self) -> None:
+        file_path, _ = QFileDialog.getSaveFileName(
+            self, "Save OpenTradeKit backup", "opentradekit-backup.sqlite3",
+            "SQLite database (*.sqlite3)",
+        )
+        if not file_path:
+            return
+        try:
+            destination = Path(file_path)
+            if destination.suffix.lower() not in {".sqlite3", ".db"}:
+                destination = destination.with_suffix(".sqlite3")
+            self.store.backup_to(destination)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Backup failed", str(exc))
+            return
+        QMessageBox.information(self, "Backup created", f"Database backup saved to:\\n{destination}")
+
+    def _restore_database(self) -> None:
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "Select OpenTradeKit backup", "",
+            "SQLite database (*.sqlite3 *.db);;All files (*)",
+        )
+        if not file_path:
+            return
+        answer = QMessageBox.warning(
+            self, "Replace local database?",
+            "Restoring will replace the current projects, calculations and supplier quotes. "
+            "Create a backup of the current database first if you may need it. Continue?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.store.restore_from(file_path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Restore failed", str(exc))
+            return
+        self._refresh_projects()
+        self._refresh_history()
+        QMessageBox.information(self, "Restore complete", "The local database has been restored.")
 
     def _refresh_project_selectors(self) -> None:
         for selector_name in ("cost_project", "supplier_project"):
