@@ -1,7 +1,7 @@
 """Supplier quote comparison and currency conversion."""
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal, DecimalException, InvalidOperation
 from math import isfinite
 from typing import Iterable
@@ -131,6 +131,33 @@ def convert_supplier_quote(
     return converted
 
 
+def _validate_exchange_rate(exchange_rate: ExchangeRate) -> None:
+    """Validate externally constructed exchange-rate records before use."""
+    if not isinstance(exchange_rate, ExchangeRate):
+        raise ValueError("exchange_rate must be an ExchangeRate")
+    for name, value in (
+        ("base_currency", exchange_rate.base_currency),
+        ("quote_currency", exchange_rate.quote_currency),
+    ):
+        if not isinstance(value, str):
+            raise ValueError(f"{name} must be a three-letter ASCII currency code")
+        code = value.strip().upper()
+        if len(code) != 3 or not code.isascii() or not code.isalpha():
+            raise ValueError(f"{name} must be a three-letter ASCII currency code")
+    if isinstance(exchange_rate.rate, bool) or not isinstance(exchange_rate.rate, (int, float)):
+        raise ValueError("exchange rate must be a finite, positive number")
+    if not isfinite(exchange_rate.rate) or exchange_rate.rate <= 0:
+        raise ValueError("exchange rate must be a finite, positive number")
+    if exchange_rate.base_currency.strip().upper() == exchange_rate.quote_currency.strip().upper() and exchange_rate.rate != 1:
+        raise ValueError("identity exchange rates must equal 1")
+    if exchange_rate.rate_date is not None and not isinstance(exchange_rate.rate_date, date):
+        raise ValueError("exchange-rate rate_date must be a date or None")
+    if not isinstance(exchange_rate.fetched_at, datetime) or exchange_rate.fetched_at.tzinfo is None or exchange_rate.fetched_at.utcoffset() is None:
+        raise ValueError("exchange-rate fetched_at must be timezone-aware")
+    if not isinstance(exchange_rate.source, str) or not exchange_rate.source.strip():
+        raise ValueError("exchange-rate source must not be empty")
+
+
 def convert_supplier_quote_with_rate(
     quote: SupplierQuote,
     *,
@@ -139,8 +166,7 @@ def convert_supplier_quote_with_rate(
     """Convert a quote and retain the dated exchange-rate record."""
     if not isinstance(quote, SupplierQuote):
         raise ValueError("quote must be a SupplierQuote")
-    if not isinstance(exchange_rate, ExchangeRate):
-        raise ValueError("exchange_rate must be an ExchangeRate")
+    _validate_exchange_rate(exchange_rate)
 
     if not isinstance(exchange_rate.base_currency, str) or not isinstance(exchange_rate.quote_currency, str):
         raise ValueError("exchange-rate currencies must be non-empty currency codes")
