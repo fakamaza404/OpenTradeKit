@@ -567,10 +567,18 @@ def load_trade_document_excel(
             values = [sheet.cell(row_number, col).value for col in range(1, len(expected_headers) + 1)]
             if all(value is None for value in values):
                 continue
-            if not isinstance(values[0], int) or isinstance(values[0], bool) or values[0] != len(items) + 1:
-                # The total/formula rows are not line items.
-                if values[0] is None:
+            if values[0] is None:
+                # Summary rows and the explanatory footer are not line items.
+                if all(value is None for value in values) or values[1] == "TOTAL":
                     continue
+                if isinstance(values[0], str) and values[0].startswith("Prepared from supplied"):
+                    break
+                if values[1] is not None or any(value is not None for value in values[2:]):
+                    raise ValueError(f"Missing line number in Excel row {row_number}")
+                continue
+            if isinstance(values[0], str) and values[0].startswith("Prepared from supplied"):
+                break
+            if not isinstance(values[0], int) or isinstance(values[0], bool) or values[0] != len(items) + 1:
                 raise ValueError(f"Invalid line number in Excel row {row_number}")
 
             def numeric(value, field):
