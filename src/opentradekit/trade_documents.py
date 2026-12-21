@@ -1,6 +1,7 @@
 """Structured trade document data models and CSV export."""
 
 import csv
+import json
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -340,3 +341,163 @@ def import_trade_document_csv(file_path: str | Path) -> TradeDocument:
         )
     except (TypeError, ValueError) as exc:
         raise ValueError(f"Invalid trade document metadata: {exc}") from exc
+
+
+
+def export_trade_document_json(document: TradeDocument, file_path: str | Path) -> None:
+    """Export a trade document as versioned UTF-8 JSON.
+
+    Decimal values are serialized as strings to preserve their exact decimal
+    representation. The schema version allows future format changes to be
+    handled explicitly by importers.
+    """
+    if not isinstance(document, TradeDocument):
+        raise ValueError("document must be a TradeDocument")
+
+    payload = {
+        "schema_version": 1,
+        "document": {
+            "document_type": document.document_type,
+            "document_number": document.document_number,
+            "issue_date": document.issue_date.isoformat(),
+            "seller": {
+                "name": document.seller.name,
+                "address": document.seller.address,
+                "country": document.seller.country,
+                "tax_id": document.seller.tax_id,
+            },
+            "buyer": {
+                "name": document.buyer.name,
+                "address": document.buyer.address,
+                "country": document.buyer.country,
+                "tax_id": document.buyer.tax_id,
+            },
+            "currency": document.currency,
+            "incoterm_code": document.incoterm_code,
+            "named_place": document.named_place,
+            "payment_terms": document.payment_terms,
+            "shipment_reference": document.shipment_reference,
+            "notes": document.notes,
+            "items": [
+                {
+                    "description": item.description,
+                    "quantity": str(item.quantity),
+                    "unit": item.unit,
+                    "unit_price": str(item.unit_price),
+                    "line_total": str(item.line_total),
+                    "hs_code": item.hs_code,
+                    "country_of_origin": item.country_of_origin,
+                    "packages": item.packages,
+                    "net_weight_kg": (
+                        None if item.net_weight_kg is None else str(item.net_weight_kg)
+                    ),
+                    "gross_weight_kg": (
+                        None if item.gross_weight_kg is None else str(item.gross_weight_kg)
+                    ),
+                }
+                for item in document.items
+            ],
+        },
+    }
+    with open(file_path, "w", encoding="utf-8", newline="\n") as stream:
+        json.dump(payload, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")
+
+
+def import_trade_document_json(file_path: str | Path) -> TradeDocument:
+    """Load a version-1 OpenTradeKit trade-document JSON file.
+
+    The importer rejects duplicate object keys, unknown/missing fields,
+    unsupported schema versions, and line totals inconsistent with quantity
+    multiplied by unit price.
+    """
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON object key: {key}")
+            result[key] = value
+        return result
+
+    try:
+        with open(file_path, "r", encoding="utf-8") as stream:
+            payload = json.load(stream, object_pairs_hook=unique_object)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError(f"invalid trade document JSON: {exc}") from exc
+
+    def require_object(value, expected_keys, label):
+        if not isinstance(value, dict):
+            raise ValueError(f"{label} must be a JSON object")
+        actual = set(value)
+        missing = expected_keys - actual
+        extra = actual - expected_keys
+        if missing or extra:
+            details = []
+            if missing:
+                details.append("missing fields: " + ", ".join(sorted(missing)))
+            if extra:
+                details.append("unknown fields: " + ", ".join(sorted(extra)))
+            raise ValueError(f"{label} has " + "; ".join(details))
+        return value
+
+    envelope = require_object(payload, {"schema_version", "document"}, "JSON envelope")
+    if type(envelope["schema_version"]) is not int or envelope["schema_version"] != 1:
+        raise ValueError("unsupported trade document JSON schema_version; expected 1")
+
+    document_fields = {
+        "document_type", "document_number", "issue_date", "seller", "buyer",
+        "currency", "incoterm_code", "named_place", "payment_terms",
+        "shipment_reference", "notes", "items",
+    }
+    raw = require_object(envelope["document"], document_fields, "document")
+    party_fields = {"name", "address", "country", "tax_id"}
+    seller = require_object(raw["seller"], party_fields, "seller")
+    buyer = require_object(raw["buyer"], party_fields, "buyer")
+    item_fields = {
+        "description", "quantity", "unit", "unit_price", "line_total",
+        "hs_code", "country_of_origin", "packages", "net_weight_kg",
+        "gross_weight_kg",
+    }
+    if not isinstance(raw["items"], list) or not raw["items"]:
+        raise ValueError("items must be a non-empty JSON array")
+
+    items = []
+    for index, value in enumerate(raw["items"], start=1):
+        try:
+            row = require_object(value, item_fields, f"items[{index - 1}]")
+            item = TradeLineItem(
+                description=row["description"],
+                quantity=row["quantity"],
+                unit=row["unit"],
+                unit_price=row["unit_price"],
+                hs_code=row["hs_code"],
+                country_of_origin=row["country_of_origin"],
+                packages=row["packages"],
+                net_weight_kg=row["net_weight_kg"],
+                gross_weight_kg=row["gross_weight_kg"],
+            )
+            if not isinstance(row["line_total"], str) or Decimal(row["line_total"]) != item.line_total:
+                raise ValueError("line_total does not match quantity multiplied by unit_price")
+            items.append(item)
+        except (InvalidOperation, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid trade document JSON item {index}: {exc}") from exc
+
+    try:
+        if not isinstance(raw["issue_date"], str):
+            raise ValueError("issue_date must be an ISO date string")
+        return TradeDocument(
+            document_type=raw["document_type"],
+            document_number=raw["document_number"],
+            issue_date=date.fromisoformat(raw["issue_date"]),
+            seller=TradeParty(**seller),
+            buyer=TradeParty(**buyer),
+            currency=raw["currency"],
+            items=tuple(items),
+            incoterm_code=raw["incoterm_code"],
+            named_place=raw["named_place"],
+            payment_terms=raw["payment_terms"],
+            shipment_reference=raw["shipment_reference"],
+            notes=raw["notes"],
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid trade document JSON metadata: {exc}") from exc
