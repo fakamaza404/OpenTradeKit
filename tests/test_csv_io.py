@@ -1,4 +1,3 @@
-
 import csv
 
 import pytest
@@ -92,6 +91,7 @@ def test_save_supplier_comparisons_csv(tmp_path):
     assert rows[0]["supplier"] == "Supplier B"
     assert float(rows[0]["landed_cost"]) == 950
 
+
 def test_blank_supplier_name_is_rejected(tmp_path):
     file_path = tmp_path / "suppliers.csv"
     file_path.write_text(
@@ -121,6 +121,44 @@ def test_blank_goods_cost_is_rejected(tmp_path):
     file_path.write_text(
         "supplier,currency,goods_cost\n"
         "Supplier A,USD,\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="row 2"):
+        load_supplier_quotes_csv(file_path)
+
+
+def test_headers_with_surrounding_whitespace_are_accepted(tmp_path):
+    file_path = tmp_path / "suppliers.csv"
+    file_path.write_text(
+        " supplier , currency , goods_cost \n"
+        "Supplier A,USD,1000\n",
+        encoding="utf-8",
+    )
+
+    quotes = load_supplier_quotes_csv(file_path)
+
+    assert quotes[0].supplier == "Supplier A"
+    assert quotes[0].goods_cost == 1000
+
+
+def test_row_with_extra_values_is_rejected_with_row_number(tmp_path):
+    file_path = tmp_path / "suppliers.csv"
+    file_path.write_text(
+        "supplier,currency,goods_cost\n"
+        "Supplier A,USD,1000,unexpected\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="row 2"):
+        load_supplier_quotes_csv(file_path)
+
+
+def test_row_with_missing_values_is_rejected_with_row_number(tmp_path):
+    file_path = tmp_path / "suppliers.csv"
+    file_path.write_text(
+        "supplier,currency,goods_cost\n"
+        "Supplier A,USD\n",
         encoding="utf-8",
     )
 
