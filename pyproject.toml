@@ -27,9 +27,6 @@ Homepage = "https://github.com/fakamaza404/OpenTradeKit"
 Repository = "https://github.com/fakamaza404/OpenTradeKit"
 Issues = "https://github.com/fakamaza404/OpenTradeKit/issues"
 
-# Keep test and Excel dependencies optional.
-]
-
 [project.optional-dependencies]
 test = ["pytest>=7.0", "openpyxl>=3.1"]
 excel = ["openpyxl>=3.1"]
