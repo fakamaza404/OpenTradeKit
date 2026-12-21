@@ -5,6 +5,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Iterable
 
+from .calculations import calculate_landed_cost
 from .exchange_rates import ExchangeRate
 from .suppliers import (
     SupplierComparison,
@@ -81,14 +82,20 @@ def load_supplier_quotes_csv(
                         else default
                     )
 
-                quotes.append(
-                    SupplierQuote(
-                        supplier=supplier,
-                        currency=currency,
-                        goods_cost=float(row["goods_cost"]),
-                        **values,
-                    )
+                quote = SupplierQuote(
+                    supplier=supplier,
+                    currency=currency,
+                    goods_cost=float(row["goods_cost"]),
+                    **values,
                 )
+                calculate_landed_cost(
+                    goods_cost=quote.goods_cost,
+                    freight=quote.freight,
+                    insurance=quote.insurance,
+                    duty_rate=quote.duty_rate,
+                    other_fees=quote.other_fees,
+                )
+                quotes.append(quote)
             except (TypeError, ValueError) as exc:
                 raise ValueError(
                     f"Invalid data in CSV row {row_number}: {exc}"
@@ -171,6 +178,13 @@ def save_quote_conversions_csv(
             original = record.original_quote
             converted = record.converted_quote
             rate = record.exchange_rate
+            expected = convert_supplier_quote_with_rate(
+                original, exchange_rate=rate
+            )
+            if converted != expected.converted_quote:
+                raise ValueError(
+                    "converted quote does not match the original quote and exchange rate"
+                )
 
             writer.writerow(
                 {
