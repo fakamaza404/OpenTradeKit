@@ -66,6 +66,41 @@ for result in results:
 
 All quotes passed to `compare_suppliers` must use the same currency. Duplicate supplier names are rejected.
 
+### Compare suppliers across currencies
+
+Use `compare_suppliers_in_currency` when supplier quotes are denominated in different currencies. Provide one direct rate per source currency, with every rate quoted into the same target currency:
+
+```python
+from opentradekit import (
+    SupplierQuote,
+    compare_suppliers_in_currency,
+    get_exchange_rate,
+)
+
+quotes = [
+    SupplierQuote("Supplier A", "USD", 1000, freight=100),
+    SupplierQuote("Supplier B", "TRY", 30000, freight=800),
+]
+
+rates = [
+    get_exchange_rate("USD", "CNY"),
+    get_exchange_rate("TRY", "CNY"),
+]
+
+ranked = compare_suppliers_in_currency(
+    quotes,
+    exchange_rates=rates,
+    target_currency="CNY",
+)
+
+for result in ranked:
+    print(result.supplier, result.currency, result.landed_cost.total)
+    print("Original:", result.conversion.original_quote)
+    print("FX rate:", result.conversion.exchange_rate)
+```
+
+The function ranks suppliers by calculated landed cost in the target currency. It requires a direct rate for every source currency (including an identity rate when a quote is already in the target currency); it does not chain or infer cross-rates. Each result retains the original quote, converted quote, and complete exchange-rate record for traceability. The existing `compare_suppliers` function remains unchanged and still requires all quotes to share one currency.
+
 ### 3. Convert a supplier quote
 
 ```python
