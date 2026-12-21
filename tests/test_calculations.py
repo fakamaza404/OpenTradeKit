@@ -58,4 +58,4 @@ def test_landed_cost_rejects_overflow_in_total():
 
 def test_margin_rejects_overflow_in_profit():
     with pytest.raises(ValueError, match="finite"):
-        calculate_margin(cost=1e308, selling_price=1e308 * 1.9)
+        calculate_margin(cost=1e308, selling_price=1e-308)
