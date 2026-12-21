@@ -209,7 +209,37 @@ print(margin.gross_profit)
 print(margin.gross_margin_percent)
 ```
 
-Pass monetary values as decimal strings, integers, or `Decimal` objects. Avoid constructing a `Decimal` from a float (for example, `Decimal(0.1)`); use `Decimal("0.1")` or the string `"0.1"` instead. These functions do not apply currency rounding: the appropriate number of decimal places and rounding rule depend on the currency, transaction, and applicable accounting or regulatory requirements. Decimal division follows Python's active decimal context (28 significant digits by default). These Decimal calculation functions do not yet change the float-based `SupplierQuote`, currency conversion, CSV, or Excel APIs.
+Pass monetary values as decimal strings, integers, or `Decimal` objects. Avoid constructing a `Decimal` from a float (for example, `Decimal(0.1)`); use `Decimal("0.1")` or the string `"0.1"` instead. These functions do not apply currency rounding: the appropriate number of decimal places and rounding rule depend on the currency, transaction, and applicable accounting or regulatory requirements. Decimal division follows Python's active decimal context (28 significant digits by default). The Decimal supplier APIs described below provide exact decimal quote conversion and comparison without changing the existing float-based `SupplierQuote`, CSV, or Excel APIs.
+
+## Decimal supplier quotes and currency comparison
+
+For quote workflows that need decimal arithmetic across conversion and supplier ranking, use `DecimalSupplierQuote` and the Decimal supplier functions. Monetary values and exchange rates should be passed as strings or `Decimal` values:
+
+```python
+from opentradekit import (
+    DecimalSupplierQuote,
+    compare_suppliers_in_currency_decimal,
+)
+
+quotes = [
+    DecimalSupplierQuote("Supplier A", "USD", "1000.10", freight="25.50"),
+    DecimalSupplierQuote("Supplier B", "EUR", "920.00", freight="18.00"),
+]
+
+ranked = compare_suppliers_in_currency_decimal(
+    quotes,
+    exchange_rates={"USD": "0.92", "EUR": "1"},
+    target_currency="EUR",
+)
+
+for result in ranked:
+    print(result.supplier, result.landed_cost.total)
+    if result.conversion:
+        print("Original:", result.conversion.original_quote)
+        print("FX rate:", result.conversion.exchange_rate)
+```
+
+Available functions are `convert_supplier_quote_decimal`, `compare_suppliers_decimal`, and `compare_suppliers_in_currency_decimal`. The mixed-currency comparison expects a direct source-to-target rate for every source currency; it does not chain cross-rates. Duty rates remain percentages and are not converted. Decimal results are not rounded automatically, and division precision (where applicable) follows the active Decimal context. The rate dictionary stores numeric rates, not dated provider records; use the existing float-based `ExchangeRate` workflow when you need Frankfurter date/source provenance and CSV/Excel audit exports. Decimal supplier quotes are not currently supported by the existing CSV/Excel import/export functions.
 
 ## CSV import and export
 
