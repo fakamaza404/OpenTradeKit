@@ -181,6 +181,35 @@ Currency codes are validated for a three-letter ASCII format; this does not guar
 
 **Numeric precision:** the current public calculation and quote models use Python `float`. This is convenient for general estimates but uses binary floating-point arithmetic and may produce small representation differences. Do not treat results as exact accounting or settlement amounts. Workflows requiring exact decimal arithmetic need a `Decimal`-based API; currency- and transaction-specific rounding should be applied at the appropriate business boundary.
 
+## Exact decimal calculations
+
+The existing `calculate_landed_cost` and `calculate_margin` functions remain float-based for backward compatibility. For calculations that need decimal arithmetic, use the additive Decimal APIs:
+
+```python
+from opentradekit import (
+    calculate_landed_cost_decimal,
+    calculate_margin_decimal,
+)
+
+landed = calculate_landed_cost_decimal(
+    goods_cost="1000.10",
+    freight="120.25",
+    insurance="20.00",
+    duty_rate="0.05",
+    other_fees="30.00",
+)
+print(landed.total)  # Decimal('1228.8675')
+
+margin = calculate_margin_decimal(
+    cost=landed.total,
+    selling_price="1500.00",
+)
+print(margin.gross_profit)
+print(margin.gross_margin_percent)
+```
+
+Pass monetary values as decimal strings, integers, or `Decimal` objects. Avoid constructing a `Decimal` from a float (for example, `Decimal(0.1)`); use `Decimal("0.1")` or the string `"0.1"` instead. These functions do not apply currency rounding: the appropriate number of decimal places and rounding rule depend on the currency, transaction, and applicable accounting or regulatory requirements. Decimal division follows Python's active decimal context (28 significant digits by default). These Decimal calculation functions do not yet change the float-based `SupplierQuote`, currency conversion, CSV, or Excel APIs.
+
 ## CSV import and export
 
 Create a CSV file with these columns:
