@@ -8,6 +8,7 @@ versions will be added when a release is published.
 ## [Unreleased]
 
 ### Added
+- Optional ReportLab PDF export for invoices and packing lists, with multi-page tables and configurable TrueType fonts.
 - Formatted Excel export for commercial invoices, proforma invoices, and packing lists.
 - Structured trade-document data models for commercial invoices, proforma invoices, and packing lists, with validated line items and CSV export.
 - Incoterms 2020 reference profiles and lookup/filter helpers for all 11 rules.
