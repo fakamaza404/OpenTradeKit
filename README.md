@@ -560,6 +560,27 @@ for item in history:
 
 The importer validates the required fields, timezone-aware retrieval timestamp, and converted monetary amounts against the original quote and recorded rate. This detects inconsistent or manually altered conversion values, but a CSV file is not a cryptographically signed record. It does not replace the original supplier invoice or official customs and accounting records.
 
+## FX conversion audit JSON
+
+Currency-conversion records can also be exported and restored as versioned JSON.
+The audit record includes the original supplier quote, converted quote,
+exchange-rate observation date, retrieval timestamp, and rate source. The
+importer recalculates the conversion and rejects inconsistent converted values.
+
+```python
+from opentradekit import (
+    load_quote_conversions_json,
+    save_quote_conversions_json,
+)
+
+save_quote_conversions_json(conversions, "fx_audit.json")
+restored = load_quote_conversions_json("fx_audit.json")
+```
+
+This JSON format is OpenTradeKit's own versioned interchange schema. It does
+not turn reference rates into executable transaction rates or replace
+jurisdiction-specific accounting and customs records.
+
 ## Excel import and export
 
 Excel support is optional. Install it with:
