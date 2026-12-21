@@ -13,7 +13,7 @@ The repository currently provides:
 - Shipment-level charge allocation across five allocation bases.
 - Incoterms 2020 reference data for all 11 rules.
 - Commercial invoice, proforma invoice, and packing-list data models.
-- Trade-document CSV import/export, formatted Excel import/export, and optional PDF export.
+- Trade-document JSON and CSV import/export, formatted Excel import/export, and optional PDF export.
 - A command-line interface for common calculations, Incoterms lookup, and same-currency CSV comparison.
 - Automated tests and package-build checks for Python 3.10–3.13.
 
@@ -34,7 +34,8 @@ The next milestone is a dependable first public release candidate.
 ## Post-MVP priorities
 
 ### Interoperability
-- JSON import/export for trade documents and supplier quote records.
+- [x] Versioned JSON import/export for trade documents.
+- JSON import/export for supplier quote records.
 - Stable, documented schemas and explicit schema-version handling.
 - More CLI workflows, including document validation and export.
 
