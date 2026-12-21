@@ -680,6 +680,8 @@ for macOS and Windows. Current screens include:
 - Supplier comparison with CSV/Excel quote import and CSV export.
 - Shipment shared-cost allocation by value, quantity, weight, volume, or equal share.
 - Trade-project management and project links for calculations and supplier quotes.
+- Versioned JSON export/import of a complete project, including its calculations and supplier quotes.
+- SQLite database backup/restore, with validation and an automatic safety backup before restore.
 - Trade-document entry for commercial invoices, proforma invoices, and packing lists.
 - Trade-document export to PDF, CSV, and JSON.
 - Incoterms 2020 reference browser covering all 11 rules, with transport filters.
@@ -698,7 +700,11 @@ that its licence permits embedding.
 
 The desktop database is stored in the operating system's application-data
 directory. It is local to the computer and is not synchronized to a cloud
-account. The application remains in alpha; validate generated documents and
+account. Use **Export selected project** to move one project and its related
+records as a portable JSON file, or **Import project** to add that file to
+another OpenTradeKit database. Import does not overwrite an existing project
+with the same name. Use the database backup controls to move the entire local
+database, including all projects and history. The application remains in alpha; validate generated documents and
 all transaction details before using them commercially.
 
 GitHub Actions builds experimental application bundles for macOS Apple
