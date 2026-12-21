@@ -602,7 +602,7 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Project imported", "Project, calculations and supplier quotes were imported.")
 
     def _refresh_project_selectors(self) -> None:
-        for selector_name in ("cost_project", "supplier_project"):
+        for selector_name in ("cost_project", "supplier_project", "history_project"):
             selector = getattr(self, selector_name, None)
             if selector is None:
                 continue
@@ -829,6 +829,7 @@ class MainWindow(QMainWindow):
             for row in range(self.supplier_table.rowCount()):
                 self._add_supplier_row(row, quotes[row] if row < len(quotes) else None)
             self.store.save_supplier_quotes(quotes, project_id=self.supplier_project.currentData())
+            self._refresh_history()
             QMessageBox.information(self, "Import complete", f"Imported and saved {len(quotes)} supplier quote(s).")
         except (ValueError, OSError, ImportError) as exc:
             QMessageBox.warning(self, "Import failed", str(exc))
@@ -861,6 +862,7 @@ class MainWindow(QMainWindow):
         except ValueError as exc:
             QMessageBox.warning(self, "Cannot save supplier quotes", str(exc))
             return
+        self._refresh_history()
         self.last_supplier_results = results
         self.export_button.setEnabled(True)
         self.supplier_results.setRowCount(len(results))
