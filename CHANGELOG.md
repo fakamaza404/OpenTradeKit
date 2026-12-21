@@ -8,6 +8,7 @@ versions will be added when a release is published.
 ## [Unreleased]
 
 ### Added
+- Validated Excel import for OpenTradeKit trade-document workbooks, enabling invoice and packing-list round trips.
 - Validated CSV import for commercial invoices, proforma invoices, and packing lists, including line-total and repeated-header checks.
 - Optional ReportLab PDF export for invoices and packing lists, with multi-page tables and configurable TrueType fonts.
 - Formatted Excel export for commercial invoices, proforma invoices, and packing lists.
