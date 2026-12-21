@@ -25,7 +25,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opentradekit import (\n    DecimalSupplierQuote, calculate_landed_cost_decimal, compare_suppliers_decimal,\n    load_supplier_quotes_csv, load_supplier_quotes_excel,\n)\nfrom opentradekit.database import LocalStore\n
+from opentradekit import (
+    DecimalSupplierQuote, calculate_landed_cost_decimal, compare_suppliers_decimal,
+    load_supplier_quotes_csv, load_supplier_quotes_excel,
+)
+from opentradekit.database import LocalStore
+
 
 APP_STYLE = """
 QMainWindow, QWidget { background: #f5f7fa; color: #172033; font-family: -apple-system, "Segoe UI", sans-serif; font-size: 13px; }
