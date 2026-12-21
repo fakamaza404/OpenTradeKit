@@ -610,7 +610,9 @@ The landed-cost duty base follows the library's documented simplified model
 and duty base for the destination country. The CLI does not fetch exchange
 rates or convert currencies. Supplier CSV comparisons require all quotes to
 use the same currency. Monetary calculations do not apply currency rounding.
-\n## Contributing
+
+
+## Contributing
 
 Issues and pull requests are welcome. Please include tests for bug fixes and new calculations. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
