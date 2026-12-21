@@ -1,7 +1,7 @@
-
-"""Supplier quote comparison using a consistent landed-cost model."""
+"""Supplier quote comparison and currency conversion."""
 
 from dataclasses import dataclass
+from math import isfinite
 from typing import Iterable
 
 from .calculations import LandedCost, calculate_landed_cost
@@ -27,6 +27,62 @@ class SupplierComparison:
     supplier: str
     currency: str
     landed_cost: LandedCost
+
+
+def convert_supplier_quote(
+    quote: SupplierQuote,
+    *,
+    target_currency: str,
+    exchange_rate: float,
+) -> SupplierQuote:
+    """Convert a supplier quote using target-currency units per source unit.
+
+    The exchange rate is supplied by the caller; no live rate is fetched.
+    Monetary amounts are converted without rounding. The duty rate remains
+    unchanged because it is a percentage, not a monetary amount.
+    """
+    if not isinstance(quote, SupplierQuote):
+        raise ValueError("quote must be a SupplierQuote")
+
+    source_currency = quote.currency.strip().upper()
+    target = target_currency.strip().upper()
+
+    if not source_currency:
+        raise ValueError("source currency must not be empty")
+    if not target:
+        raise ValueError("target currency must not be empty")
+
+    try:
+        rate = float(exchange_rate)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("exchange_rate must be a number") from exc
+
+    if not isfinite(rate) or rate <= 0:
+        raise ValueError("exchange_rate must be a finite, positive number")
+
+    if source_currency == target and rate != 1:
+        raise ValueError(
+            "exchange_rate must be 1 when source and target currencies match"
+        )
+
+    # Validate all monetary inputs before converting them.
+    calculate_landed_cost(
+        goods_cost=quote.goods_cost,
+        freight=quote.freight,
+        insurance=quote.insurance,
+        duty_rate=quote.duty_rate,
+        other_fees=quote.other_fees,
+    )
+
+    return SupplierQuote(
+        supplier=quote.supplier,
+        currency=target,
+        goods_cost=float(quote.goods_cost) * rate,
+        freight=float(quote.freight) * rate,
+        insurance=float(quote.insurance) * rate,
+        duty_rate=quote.duty_rate,
+        other_fees=float(quote.other_fees) * rate,
+    )
 
 
 def compare_suppliers(
