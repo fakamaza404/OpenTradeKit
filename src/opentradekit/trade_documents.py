@@ -2,7 +2,7 @@
 
 import csv
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Iterable
@@ -112,8 +112,8 @@ class TradeDocument:
             raise ValueError(f"document_type must be one of: {', '.join(sorted(allowed))}")
         if not isinstance(self.document_number, str) or not self.document_number.strip():
             raise ValueError("document_number must be a non-empty string")
-        if not isinstance(self.issue_date, date):
-            raise ValueError("issue_date must be a date")
+        if isinstance(self.issue_date, datetime) or not isinstance(self.issue_date, date):
+            raise ValueError("issue_date must be a date, not a datetime")
         if not isinstance(self.seller, TradeParty) or not isinstance(self.buyer, TradeParty):
             raise ValueError("seller and buyer must be TradeParty records")
         if not isinstance(self.items, tuple) or not self.items:
