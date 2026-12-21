@@ -275,8 +275,11 @@ class MainWindow(QMainWindow):
         export_csv.clicked.connect(lambda: self._export_trade_document("csv"))
         export_json = QPushButton("Export JSON")
         export_json.clicked.connect(lambda: self._export_trade_document("json"))
+        export_pdf = QPushButton("Export PDF")
+        export_pdf.clicked.connect(lambda: self._export_trade_document("pdf"))
         export_row.addWidget(export_csv)
         export_row.addWidget(export_json)
+        export_row.addWidget(export_pdf)
         items_layout.addLayout(export_row)
         layout.addWidget(items_card)
         layout.addStretch()
@@ -323,20 +326,26 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Document data is incomplete", str(exc))
             return
         default_name = self.doc_number.text().strip() or "trade-document"
-        extension = ".csv" if file_format == "csv" else ".json"
+        extension = {"csv": ".csv", "json": ".json", "pdf": ".pdf"}[file_format]
+        file_filter = {
+            "csv": "CSV files (*.csv)",
+            "json": "JSON files (*.json)",
+            "pdf": "PDF files (*.pdf)",
+        }[file_format]
         file_path, _ = QFileDialog.getSaveFileName(
-            self, "Export trade document", default_name + extension,
-            "CSV files (*.csv)" if file_format == "csv" else "JSON files (*.json)",
+            self, "Export trade document", default_name + extension, file_filter,
         )
         if not file_path:
             return
         try:
             if file_format == "csv":
                 export_trade_document_csv(document, file_path)
-            else:
+            elif file_format == "json":
                 export_trade_document_json(document, file_path)
-            QMessageBox.information(self, "Export complete", "Trade document data was exported.")
-        except (OSError, ValueError) as exc:
+            else:
+                export_trade_document_pdf(document, file_path)
+            QMessageBox.information(self, "Export complete", "Trade document was exported.")
+        except (OSError, ValueError, ImportError) as exc:
             QMessageBox.warning(self, "Export failed", str(exc))
 
     def _incoterms_page(self) -> QWidget:
