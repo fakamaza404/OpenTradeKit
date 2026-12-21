@@ -392,3 +392,42 @@ def test_currency_conversion_rejects_exchange_rate_too_large_for_float():
             target_currency="CNY",
             exchange_rate=10**10000,
         )
+
+
+
+def test_mixed_currency_comparison_rejects_malformed_exchange_rate_fields():
+    from dataclasses import replace
+    from datetime import date, datetime, timezone
+
+    from opentradekit import ExchangeRate, compare_suppliers_in_currency
+
+    quote = SupplierQuote("Supplier A", "USD", 100)
+    valid_rate = ExchangeRate(
+        "USD", "CNY", 7.1, date(2026, 12, 18),
+        datetime(2026, 12, 21, tzinfo=timezone.utc), "Test provider",
+    )
+
+    for malformed in (
+        replace(valid_rate, base_currency=None),
+        replace(valid_rate, quote_currency=7),
+        replace(valid_rate, fetched_at=datetime(2026, 12, 21)),
+        replace(valid_rate, rate_date=datetime(2026, 12, 18)),
+    ):
+        with pytest.raises(ValueError):
+            compare_suppliers_in_currency(
+                [quote], exchange_rates=[malformed], target_currency="CNY"
+            )
+
+
+def test_dated_conversion_rejects_non_string_quote_currency():
+    from datetime import date, datetime, timezone
+
+    from opentradekit import ExchangeRate, convert_supplier_quote_with_rate
+
+    quote = SupplierQuote("Supplier A", None, 100)
+    rate = ExchangeRate(
+        "USD", "CNY", 7.1, date(2026, 12, 18),
+        datetime(2026, 12, 21, tzinfo=timezone.utc), "Test provider",
+    )
+    with pytest.raises(ValueError, match="source currency"):
+        convert_supplier_quote_with_rate(quote, exchange_rate=rate)
