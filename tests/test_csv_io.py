@@ -294,3 +294,33 @@ def test_load_quote_conversions_csv_rejects_timezone_naive_timestamp(tmp_path):
 
     with pytest.raises(ValueError, match="timezone"):
         load_quote_conversions_csv(file_path)
+
+
+
+@pytest.mark.parametrize("amount", ["nan", "inf", "-1"])
+def test_load_supplier_quotes_csv_rejects_non_finite_or_negative_amounts(tmp_path, amount):
+    path = tmp_path / "invalid_amount.csv"
+    path.write_text(
+        "supplier,currency,goods_cost\\n"
+        f"Supplier A,USD,{amount}\\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="row 2"):
+        load_supplier_quotes_csv(path)
+
+
+def test_save_quote_conversions_csv_rejects_tampered_conversion(tmp_path):
+    from dataclasses import replace
+    from datetime import date, datetime, timezone
+
+    quote = SupplierQuote("Supplier A", "USD", 100)
+    rate = ExchangeRate(
+        "USD", "CNY", 7.1, date(2026, 12, 18),
+        datetime(2026, 12, 21, tzinfo=timezone.utc), "Test provider",
+    )
+    record = convert_supplier_quote_with_rate(quote, exchange_rate=rate)
+    tampered_quote = replace(record.converted_quote, goods_cost=999)
+    tampered_record = replace(record, converted_quote=tampered_quote)
+
+    with pytest.raises(ValueError, match="does not match"):
+        save_quote_conversions_csv([tampered_record], tmp_path / "tampered.csv")
