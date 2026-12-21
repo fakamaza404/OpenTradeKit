@@ -681,6 +681,7 @@ for macOS and Windows. Current screens include:
 - Shipment shared-cost allocation by value, quantity, weight, volume, or equal share.
 - Trade-project management and project links for calculations and supplier quotes.
 - Versioned JSON export/import of a complete project, including its calculations and supplier quotes.
+- Searchable calculation and supplier-quote history with filtered CSV and Excel export.
 - SQLite database backup/restore, with validation and an automatic safety backup before restore.
 - Trade-document entry for commercial invoices, proforma invoices, and packing lists.
 - Trade-document export to PDF, CSV, and JSON.
@@ -693,8 +694,7 @@ python -m pip install -e ".[desktop,excel]"
 opentradekit-desktop
 ```
 
-The desktop extra includes PySide6 and ReportLab for PDF export; the Excel extra
-installs openpyxl. PDF documents can use a user-selected TrueType font for
+The desktop extra includes PySide6, ReportLab for PDF export, and openpyxl for Excel import/export. PDF documents can use a user-selected TrueType font for
 Cyrillic and other scripts. Use a font with the required glyphs and confirm
 that its licence permits embedding.
 
