@@ -211,3 +211,134 @@ def export_trade_document_csv(document: TradeDocument, file_path: str | Path) ->
                 "net_weight_kg": "" if item.net_weight_kg is None else str(item.net_weight_kg),
                 "gross_weight_kg": "" if item.gross_weight_kg is None else str(item.gross_weight_kg),
             })
+
+
+def import_trade_document_csv(file_path: str | Path) -> TradeDocument:
+    """Load and validate a trade document previously exported to CSV.
+
+    The importer expects the complete flat schema produced by
+    :func:`export_trade_document_csv`. Repeated document-level fields must
+    agree on every row, line numbers must be sequential, and exported line
+    totals are checked against quantity multiplied by unit price.
+    """
+    fields = {
+        "document_type", "document_number", "issue_date",
+        "seller_name", "seller_address", "seller_country", "seller_tax_id",
+        "buyer_name", "buyer_address", "buyer_country", "buyer_tax_id",
+        "currency", "incoterm_code", "named_place", "payment_terms",
+        "shipment_reference", "notes", "line_number", "description",
+        "quantity", "unit", "unit_price", "line_total", "hs_code",
+        "country_of_origin", "packages", "net_weight_kg", "gross_weight_kg",
+    }
+    document_fields = fields - {
+        "line_number", "description", "quantity", "unit", "unit_price",
+        "line_total", "hs_code", "country_of_origin", "packages",
+        "net_weight_kg", "gross_weight_kg",
+    }
+    optional_text = {
+        "seller_tax_id", "buyer_tax_id", "incoterm_code", "named_place",
+        "payment_terms", "shipment_reference", "notes", "hs_code",
+        "country_of_origin",
+    }
+
+    with open(file_path, "r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if reader.fieldnames is None:
+            raise ValueError("CSV file is empty or has no header")
+        headers = [name.strip() for name in reader.fieldnames]
+        if any(not name for name in headers):
+            raise ValueError("CSV header contains an empty column name")
+        if len(headers) != len(set(headers)):
+            raise ValueError("CSV header contains duplicate column names")
+        missing = fields - set(headers)
+        if missing:
+            raise ValueError(
+                f"Missing required trade document CSV columns: {', '.join(sorted(missing))}"
+            )
+        reader.fieldnames = headers
+
+        rows = []
+        for row_number, row in enumerate(reader, start=2):
+            if row.get(None):
+                raise ValueError(f"Invalid data in CSV row {row_number}: too many values")
+            if not row or not any(value and value.strip() for value in row.values() if isinstance(value, str)):
+                continue
+            if any(value is None for value in row.values()):
+                raise ValueError(f"Invalid data in CSV row {row_number}: missing column value")
+            rows.append((row_number, row))
+
+    if not rows:
+        raise ValueError("CSV file contains no trade document line items")
+
+    first = rows[0][1]
+    for row_number, row in rows[1:]:
+        for field in document_fields:
+            if row[field] != first[field]:
+                raise ValueError(
+                    f"Invalid data in CSV row {row_number}: document field {field} changes between rows"
+                )
+
+    items = []
+    for expected_number, (row_number, row) in enumerate(rows, start=1):
+        try:
+            raw_line_number = row["line_number"].strip()
+            if not raw_line_number.isascii() or not raw_line_number.isdigit():
+                raise ValueError("line_number must be a positive integer")
+            if int(raw_line_number) != expected_number:
+                raise ValueError("line_number values must be sequential starting at 1")
+
+            def optional_decimal(field):
+                raw = row[field].strip()
+                return None if not raw else raw
+
+            packages_raw = row["packages"].strip()
+            if packages_raw:
+                if not packages_raw.isascii() or not packages_raw.isdigit():
+                    raise ValueError("packages must be a non-negative integer")
+                packages = int(packages_raw)
+            else:
+                packages = None
+
+            item = TradeLineItem(
+                description=row["description"],
+                quantity=row["quantity"],
+                unit=row["unit"],
+                unit_price=row["unit_price"],
+                hs_code=row["hs_code"] or None,
+                country_of_origin=row["country_of_origin"] or None,
+                packages=packages,
+                net_weight_kg=optional_decimal("net_weight_kg"),
+                gross_weight_kg=optional_decimal("gross_weight_kg"),
+            )
+            if Decimal(row["line_total"]) != item.line_total:
+                raise ValueError("line_total does not match quantity multiplied by unit_price")
+            items.append(item)
+        except (InvalidOperation, TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid data in CSV row {row_number}: {exc}") from exc
+
+    try:
+        issue_date = date.fromisoformat(first["issue_date"])
+        if isinstance(issue_date, datetime):
+            raise ValueError("issue_date must be a date, not a datetime")
+        return TradeDocument(
+            document_type=first["document_type"],
+            document_number=first["document_number"],
+            issue_date=issue_date,
+            seller=TradeParty(
+                first["seller_name"], first["seller_address"], first["seller_country"],
+                first["seller_tax_id"] or None,
+            ),
+            buyer=TradeParty(
+                first["buyer_name"], first["buyer_address"], first["buyer_country"],
+                first["buyer_tax_id"] or None,
+            ),
+            currency=first["currency"],
+            items=tuple(items),
+            incoterm_code=first["incoterm_code"] or None,
+            named_place=first["named_place"] or None,
+            payment_terms=first["payment_terms"] or None,
+            shipment_reference=first["shipment_reference"] or None,
+            notes=first["notes"] or None,
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid trade document metadata: {exc}") from exc
