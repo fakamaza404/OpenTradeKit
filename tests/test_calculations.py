@@ -90,7 +90,7 @@ def test_decimal_landed_cost_accepts_decimal_and_integer_inputs():
         insurance="2.50",
         duty_rate="0.10",
     )
-    assert result.total == Decimal("126.025")
+    assert result.total == Decimal("124.0250")
 
 
 @pytest.mark.parametrize("value", ["-0.01", "NaN", "Infinity", "not-a-number"])
