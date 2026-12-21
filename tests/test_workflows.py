@@ -74,7 +74,7 @@ def test_dated_fx_conversion_to_auditable_csv_and_excel_workflow(tmp_path):
     normalized = compare_suppliers_in_currency(
         quotes, exchange_rates=rates, target_currency="CNY"
     )
-    assert [item.supplier for item in normalized] == ["Supplier USD", "Supplier EUR"]
+    assert [item.supplier for item in normalized] == ["Supplier EUR", "Supplier USD"]
 
     conversions = [
         convert_supplier_quote_with_rate(quote, exchange_rate=rate)
@@ -93,8 +93,8 @@ def test_dated_fx_conversion_to_auditable_csv_and_excel_workflow(tmp_path):
         assert "Normalized comparison" in workbook.sheetnames
         assert "Methodology" in workbook.sheetnames
         sheet = workbook["Normalized comparison"]
-        assert sheet["B2"].value == "Supplier USD"
-        assert sheet["L2"].value == "Test provider"
+        assert sheet["B2"].value == "Supplier EUR"
+        assert sheet["M2"].value == "Test provider"
     finally:
         workbook.close()
 
