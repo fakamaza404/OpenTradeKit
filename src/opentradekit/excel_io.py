@@ -569,7 +569,7 @@ def load_trade_document_excel(
                 continue
             if values[0] is None:
                 # Summary rows and the explanatory footer are not line items.
-                if all(value is None for value in values) or values[1] == "TOTAL":
+                if all(value is None for value in values) or "TOTAL" in values:
                     continue
                 if isinstance(values[0], str) and values[0].startswith("Prepared from supplied"):
                     break
