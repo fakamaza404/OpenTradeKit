@@ -58,6 +58,8 @@ from .csv_io import (
     load_quote_conversions_csv,
     save_supplier_comparisons_csv,
     save_quote_conversions_csv,
+    save_quote_conversions_json,
+    load_quote_conversions_json,
 )
 
 __all__ = [
@@ -111,4 +113,6 @@ __all__ = [
     "save_normalized_supplier_comparisons_excel",
     "save_trade_document_excel",
     "save_quote_conversions_csv",
+    "save_quote_conversions_json",
+    "load_quote_conversions_json",
 ]
