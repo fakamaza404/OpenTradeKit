@@ -1,10 +1,12 @@
 """CSV import and export helpers for supplier comparisons."""
 
 import csv
+from datetime import date, datetime
 from pathlib import Path
 from typing import Iterable
 
-from .suppliers import SupplierComparison, SupplierQuote, SupplierQuoteConversion
+from .exchange_rates import ExchangeRate
+from .suppliers import (\n    SupplierComparison,\n    SupplierQuote,\n    SupplierQuoteConversion,\n    convert_supplier_quote_with_rate,\n)
 
 
 REQUIRED_COLUMNS = {"supplier", "currency", "goods_cost"}
@@ -186,3 +188,128 @@ def save_quote_conversions_csv(
                     "rate_source": rate.source,
                 }
             )
+
+
+
+CONVERSION_COLUMNS = [
+    "supplier",
+    "source_currency",
+    "target_currency",
+    "original_goods_cost",
+    "original_freight",
+    "original_insurance",
+    "original_duty_rate",
+    "original_other_fees",
+    "converted_goods_cost",
+    "converted_freight",
+    "converted_insurance",
+    "converted_duty_rate",
+    "converted_other_fees",
+    "exchange_rate",
+    "rate_date",
+    "rate_fetched_at",
+    "rate_source",
+]
+
+
+def load_quote_conversions_csv(
+    file_path: str | Path,
+) -> list[SupplierQuoteConversion]:
+    """Load and validate conversion audit records from a CSV export."""
+    records = []
+
+    with open(file_path, "r", encoding="utf-8-sig", newline="") as csv_file:
+        reader = csv.DictReader(csv_file)
+        if reader.fieldnames is None:
+            raise ValueError("CSV file is empty or has no header")
+
+        fieldnames = [name.strip() for name in reader.fieldnames]
+        if any(not name for name in fieldnames):
+            raise ValueError("CSV header contains an empty column name")
+        if len(fieldnames) != len(set(fieldnames)):
+            raise ValueError("CSV header contains duplicate column names")
+        reader.fieldnames = fieldnames
+
+        missing = set(CONVERSION_COLUMNS) - set(fieldnames)
+        if missing:
+            raise ValueError(
+                f"Missing required CSV columns: {', '.join(sorted(missing))}"
+            )
+
+        for row_number, row in enumerate(reader, start=2):
+            if not row or not any(
+                value is not None and value.strip()
+                for value in row.values()
+                if isinstance(value, str)
+            ):
+                continue
+
+            try:
+                if row.get(None):
+                    raise ValueError("row contains more values than the header")
+
+                supplier = (row.get("supplier") or "").strip()
+                source_currency = (row.get("source_currency") or "").strip()
+                target_currency = (row.get("target_currency") or "").strip()
+                source_name = (row.get("rate_source") or "").strip()
+                if not supplier or not source_currency or not target_currency:
+                    raise ValueError("supplier and currency fields must not be empty")
+                if not source_name:
+                    raise ValueError("rate_source must not be empty")
+
+                def number(column: str) -> float:
+                    raw = row.get(column)
+                    if raw is None or not raw.strip():
+                        raise ValueError(f"{column} must not be empty")
+                    return float(raw)
+
+                original = SupplierQuote(
+                    supplier=supplier,
+                    currency=source_currency,
+                    goods_cost=number("original_goods_cost"),
+                    freight=number("original_freight"),
+                    insurance=number("original_insurance"),
+                    duty_rate=number("original_duty_rate"),
+                    other_fees=number("original_other_fees"),
+                )
+                rate_date_raw = (row.get("rate_date") or "").strip()
+                fetched_at_raw = (row.get("rate_fetched_at") or "").strip()
+                if not fetched_at_raw:
+                    raise ValueError("rate_fetched_at must not be empty")
+                fetched_at = datetime.fromisoformat(fetched_at_raw)
+                if fetched_at.tzinfo is None or fetched_at.utcoffset() is None:
+                    raise ValueError("rate_fetched_at must include a timezone")
+
+                rate = ExchangeRate(
+                    base_currency=source_currency.upper(),
+                    quote_currency=target_currency.upper(),
+                    rate=number("exchange_rate"),
+                    rate_date=date.fromisoformat(rate_date_raw) if rate_date_raw else None,
+                    fetched_at=fetched_at,
+                    source=source_name,
+                )
+                record = convert_supplier_quote_with_rate(
+                    original, exchange_rate=rate
+                )
+
+                for column, actual in (
+                    ("converted_goods_cost", record.converted_quote.goods_cost),
+                    ("converted_freight", record.converted_quote.freight),
+                    ("converted_insurance", record.converted_quote.insurance),
+                    ("converted_duty_rate", record.converted_quote.duty_rate),
+                    ("converted_other_fees", record.converted_quote.other_fees),
+                ):
+                    if number(column) != actual:
+                        raise ValueError(
+                            f"{column} does not match the original quote and exchange rate"
+                        )
+
+                records.append(record)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(
+                    f"Invalid data in CSV row {row_number}: {exc}"
+                ) from exc
+
+    if not records:
+        raise ValueError("CSV file contains no quote conversion records")
+    return records
