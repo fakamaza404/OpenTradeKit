@@ -671,6 +671,34 @@ rates or convert currencies. Supplier CSV comparisons require all quotes to
 use the same currency. Monetary calculations do not apply currency rounding.
 
 
+## Desktop application (early development)
+
+The repository now includes an optional cross-platform desktop interface built
+with PySide6. It currently provides:
+
+- An import-cost calculator using the existing Decimal calculation API.
+- Local calculation history stored in SQLite on the current computer.
+- Supplier comparison for quotes in one currency.
+- CSV and Excel supplier-quote import.
+
+Install the desktop dependencies and launch the application:
+
+```bash
+python -m pip install -e ".[desktop,excel]"
+opentradekit-desktop
+```
+
+The desktop database is stored in the operating system's application-data
+directory. It is local to the computer and is not synchronized to a cloud
+account. The desktop interface is still in alpha; shipment workflows, trade
+document editing, Incoterms browsing, backup/restore, and polished installers
+are planned but are not yet complete.
+
+GitHub Actions builds experimental application bundles for macOS Apple
+Silicon and Windows x64. These are CI artifacts, not signed/notarized public
+installers. Do not treat them as a stable production release.
+
+
 ## Contributing
 
 Issues and pull requests are welcome. Please include tests for bug fixes and new calculations. See [CONTRIBUTING.md](CONTRIBUTING.md).
