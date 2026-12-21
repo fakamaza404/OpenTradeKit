@@ -264,11 +264,19 @@ class MainWindow(QMainWindow):
         self.doc_place = QLineEdit()
         self.doc_payment = QLineEdit()
         self.doc_reference = QLineEdit()
+        self.doc_font_path = QLineEdit()
+        self.doc_font_path.setPlaceholderText("Optional .ttf font for Cyrillic and other scripts")
+        font_row = QHBoxLayout()
+        font_row.addWidget(self.doc_font_path)
+        choose_font = QPushButton("Browse…")
+        choose_font.clicked.connect(self._choose_document_font)
+        font_row.addWidget(choose_font)
         extra = QFormLayout()
         extra.addRow("Incoterm (optional)", self.doc_incoterm)
         extra.addRow("Named place", self.doc_place)
         extra.addRow("Payment terms", self.doc_payment)
         extra.addRow("Shipment reference", self.doc_reference)
+        extra.addRow("PDF font", font_row)
         items_layout.addLayout(extra)
         export_row = QHBoxLayout()
         export_csv = QPushButton("Export CSV")
@@ -284,6 +292,13 @@ class MainWindow(QMainWindow):
         layout.addWidget(items_card)
         layout.addStretch()
         return page
+
+    def _choose_document_font(self) -> None:
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "Select a TrueType font", "", "TrueType fonts (*.ttf)"
+        )
+        if file_path:
+            self.doc_font_path.setText(file_path)
 
     def _add_document_item(self) -> None:
         row = self.doc_items.rowCount()
@@ -343,7 +358,8 @@ class MainWindow(QMainWindow):
             elif file_format == "json":
                 export_trade_document_json(document, file_path)
             else:
-                export_trade_document_pdf(document, file_path)
+                font_path = self.doc_font_path.text().strip() or None
+                export_trade_document_pdf(document, file_path, font_path=font_path)
             QMessageBox.information(self, "Export complete", "Trade document was exported.")
         except (OSError, ValueError, ImportError) as exc:
             QMessageBox.warning(self, "Export failed", str(exc))
