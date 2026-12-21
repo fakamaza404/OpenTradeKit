@@ -239,3 +239,34 @@ def test_normalized_excel_export_converts_fx_timestamp_to_utc(tmp_path):
     workbook = openpyxl.load_workbook(path, data_only=True)
     assert workbook["Normalized comparison"]["L2"].value == "2026-12-21T10:00:00+00:00"
     workbook.close()
+
+
+
+def test_excel_rejects_boolean_sheet_index(tmp_path):
+    path = tmp_path / "quotes.xlsx"
+    workbook = openpyxl.Workbook()
+    workbook.active.append(["supplier", "currency", "goods_cost"])
+    workbook.active.append(["Supplier A", "USD", 100])
+    workbook.save(path)
+
+    with pytest.raises(ValueError, match="sheet_name"):
+        load_supplier_quotes_excel(path, sheet_name=True)
+
+
+def test_normalized_excel_export_rejects_boolean_exchange_rate(tmp_path):
+    quote = SupplierQuote("Supplier USD", "USD", 100)
+    rate = ExchangeRate(
+        "USD", "CNY", 7.2, date(2026, 12, 18),
+        datetime(2026, 12, 21, tzinfo=timezone.utc), "test",
+    )
+    result = compare_suppliers_in_currency(
+        [quote], exchange_rates=[rate], target_currency="CNY"
+    )[0]
+    malformed_rate = replace(result.conversion.exchange_rate, rate=True)
+    malformed_conversion = replace(result.conversion, exchange_rate=malformed_rate)
+    malformed_result = replace(result, conversion=malformed_conversion)
+
+    with pytest.raises(ValueError, match="finite and positive"):
+        save_normalized_supplier_comparisons_excel(
+            [malformed_result], tmp_path / "invalid_rate.xlsx"
+        )
