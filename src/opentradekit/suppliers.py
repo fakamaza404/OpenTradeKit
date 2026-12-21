@@ -150,7 +150,10 @@ def _validate_exchange_rate(exchange_rate: ExchangeRate) -> None:
         raise ValueError("exchange rate must be a finite, positive number")
     if exchange_rate.base_currency.strip().upper() == exchange_rate.quote_currency.strip().upper() and exchange_rate.rate != 1:
         raise ValueError("identity exchange rates must equal 1")
-    if exchange_rate.rate_date is not None and not isinstance(exchange_rate.rate_date, date):
+    if exchange_rate.rate_date is not None and (
+        not isinstance(exchange_rate.rate_date, date)
+        or isinstance(exchange_rate.rate_date, datetime)
+    ):
         raise ValueError("exchange-rate rate_date must be a date or None")
     if not isinstance(exchange_rate.fetched_at, datetime) or exchange_rate.fetched_at.tzinfo is None or exchange_rate.fetched_at.utcoffset() is None:
         raise ValueError("exchange-rate fetched_at must be timezone-aware")
@@ -168,8 +171,8 @@ def convert_supplier_quote_with_rate(
         raise ValueError("quote must be a SupplierQuote")
     _validate_exchange_rate(exchange_rate)
 
-    if not isinstance(exchange_rate.base_currency, str) or not isinstance(exchange_rate.quote_currency, str):
-        raise ValueError("exchange-rate currencies must be non-empty currency codes")
+    if not isinstance(quote.currency, str):
+        raise ValueError("source currency must be a non-empty currency code")
     source_currency = quote.currency.strip().upper()
     rate_base = exchange_rate.base_currency.strip().upper()
     rate_target = exchange_rate.quote_currency.strip().upper()
@@ -267,8 +270,7 @@ def compare_suppliers_in_currency(
 
     rate_by_base: dict[str, ExchangeRate] = {}
     for rate in exchange_rates:
-        if not isinstance(rate, ExchangeRate):
-            raise ValueError("each exchange rate must be an ExchangeRate")
+        _validate_exchange_rate(rate)
         base = rate.base_currency.strip().upper()
         quote_currency = rate.quote_currency.strip().upper()
         if not base or not quote_currency:
