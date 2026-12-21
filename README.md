@@ -10,7 +10,7 @@ A small, open-source Python toolkit for transparent import-cost and trade-margin
 - Calculate gross profit and gross margin from a selling price.
 - Compare supplier quotes using a consistent landed-cost model.
 - Convert supplier quote amounts using an exchange rate supplied by the user.
-- Import supplier quotes from CSV and export comparison results.
+- Import supplier quotes from CSV or Excel and export comparison results to CSV or Excel.
 - Keep calculations deterministic and easy to test.
 
 ## Quick start
@@ -235,6 +235,37 @@ for item in history:
 ```
 
 The importer validates the required fields, timezone-aware retrieval timestamp, and converted monetary amounts against the original quote and recorded rate. This detects inconsistent or manually altered conversion values, but a CSV file is not a cryptographically signed record. It does not replace the original supplier invoice or official customs and accounting records.
+
+## Excel import and export
+
+Excel support is optional. Install it with:
+
+```bash
+python -m pip install -e ".[excel]"
+```
+
+The importer uses the same column names and validation rules as the CSV importer. It reads the first worksheet by default; select another worksheet by its name or zero-based index:
+
+```python
+from opentradekit import load_supplier_quotes_excel
+
+quotes = load_supplier_quotes_excel("supplier_offers.xlsx")
+# Or: load_supplier_quotes_excel("supplier_offers.xlsx", sheet_name="Offers")
+```
+
+Compare the quotes and export a formatted workbook:
+
+```python
+from opentradekit import (
+    compare_suppliers,
+    save_supplier_comparisons_excel,
+)
+
+results = compare_suppliers(quotes)
+save_supplier_comparisons_excel(results, "supplier_comparison.xlsx")
+```
+
+The comparison workbook includes the cost breakdown and landed cost, with a frozen header row and filters. Excel formulas are not evaluated by OpenTradeKit; import reads cached cell values when available.
 
 ## Contributing
 
