@@ -90,10 +90,10 @@ def list_incoterms(*, transport: str | None = None) -> tuple[IncotermRule, ...]:
     if transport is None:
         return tuple(_RULES.values())
     if not isinstance(transport, str):
-        raise ValueError("transport must be "any", "sea", or None")
+        raise ValueError('transport must be "any", "sea", or None')
     mode = transport.strip().lower()
     if mode == "any":
         return tuple(rule for rule in _RULES.values() if rule.transport_modes == _ANY_MODE)
     if mode == "sea":
         return tuple(rule for rule in _RULES.values() if rule.transport_modes == _SEA)
-    raise ValueError("transport must be "any", "sea", or None")
+    raise ValueError('transport must be "any", "sea", or None')
