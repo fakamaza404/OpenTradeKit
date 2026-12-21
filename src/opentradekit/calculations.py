@@ -6,9 +6,11 @@ from math import isfinite
 
 
 def _non_negative(name: str, value: float) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a number")
     try:
         number = float(value)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be a number") from exc
     if not isfinite(number) or number < 0:
         raise ValueError(f"{name} must be a finite, non-negative number")
