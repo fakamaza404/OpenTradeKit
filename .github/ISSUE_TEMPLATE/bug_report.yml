@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a reproducible defect in OpenTradeKit.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include confidential supplier quotes, customer records, credentials, or personal data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior.
+      placeholder: Expected behavior versus actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Provide the smallest reproducible example and sanitized input data.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OpenTradeKit version
+      placeholder: "0.1.0 or commit SHA"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.12"
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and error output
+      description: Include relevant OS, optional dependencies, and a sanitized traceback.
+    validations:
+      required: false
