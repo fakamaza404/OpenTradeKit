@@ -25,6 +25,8 @@ from .suppliers import (
     convert_supplier_quote,
     convert_supplier_quote_decimal,
     convert_supplier_quote_with_rate,
+    export_supplier_quotes_json,
+    load_supplier_quotes_json,
 )
 from .exchange_rates import ExchangeRate, get_exchange_rate
 from .incoterms import IncotermRule, get_incoterm, list_incoterms
@@ -98,6 +100,8 @@ __all__ = [
     "convert_supplier_quote",
     "convert_supplier_quote_decimal",
     "convert_supplier_quote_with_rate",
+    "export_supplier_quotes_json",
+    "load_supplier_quotes_json",
     "load_supplier_quotes_csv",
     "load_supplier_quotes_excel",
     "load_trade_document_excel",
