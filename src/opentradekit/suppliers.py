@@ -639,9 +639,9 @@ def load_supplier_quotes_json(file_path: str) -> list[SupplierQuote] | list[Deci
             if quote_type == "decimal":
                 quote = DecimalSupplierQuote(
                     supplier=raw["supplier"], currency=raw["currency"],
-                    goods_cost=raw["goods_cost"], freight=raw["freight"],
-                    insurance=raw["insurance"], duty_rate=raw["duty_rate"],
-                    other_fees=raw["other_fees"],
+                    goods_cost=Decimal(raw["goods_cost"]), freight=Decimal(raw["freight"]),
+                    insurance=Decimal(raw["insurance"]), duty_rate=Decimal(raw["duty_rate"]),
+                    other_fees=Decimal(raw["other_fees"]),
                 )
                 _validate_decimal_quote(quote)
             else:
