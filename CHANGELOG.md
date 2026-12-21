@@ -8,6 +8,8 @@ versions will be added when a release is published.
 ## [Unreleased]
 
 ### Added
+- End-to-end workflow tests for supplier CSV comparison, dated FX audit exports, and trade-document CSV/Excel/PDF round trips.
+- Project roadmap with MVP milestones and explicit non-goals.
 - Command-line interface for landed-cost and margin calculations, Incoterms lookup, and CSV supplier comparison.
 - Validated Excel import for OpenTradeKit trade-document workbooks, enabling invoice and packing-list round trips.
 - Validated CSV import for commercial invoices, proforma invoices, and packing lists, including line-total and repeated-header checks.
@@ -26,6 +28,10 @@ versions will be added when a release is published.
   audit trail.
 - Regression coverage for invalid numeric values, malformed exchange-rate
   records, and CSV/Excel validation.
+
+### Changed
+- Trade-document issue dates now reject `datetime` values, which are not valid date-only document dates.
+- Corrected the build-artifact ignore rule and removed accidentally tracked Python bytecode files.
 
 ### Changed
 - Strengthened validation of numeric inputs, supplier names, currency fields,
