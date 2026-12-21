@@ -322,7 +322,7 @@ def test_decimal_supplier_quote_rejects_invalid_amounts_and_duty_rates(field, va
         "other_fees": "0",
     }
     values[field] = value
-    quote = DecimalSupplierQuote("Supplier A", "USD", **values)
+    quote = DecimalSupplierQuote(supplier="Supplier A", currency="USD", **values)
 
     with pytest.raises(ValueError):
         compare_suppliers_decimal([quote])
