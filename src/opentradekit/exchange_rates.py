@@ -95,7 +95,7 @@ def get_exchange_rate(
         rate = float(raw_rate)
         rate_date = date.fromisoformat(raw_date)
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
-        raise RuntimeError("exchange-rate provider response is missing valid rate data") from exc
+        raise RuntimeError("exchange-rate provider response is missing valid rate data or contains an invalid rate") from exc
 
     if returned_base != base or returned_quote != quote:
         raise RuntimeError("exchange-rate provider returned a different currency pair")
