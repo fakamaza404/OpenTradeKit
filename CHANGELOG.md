@@ -8,6 +8,7 @@ versions will be added when a release is published.
 ## [Unreleased]
 
 ### Added
+- Decimal-based allocation of shared shipment charges by value, quantity, weight, volume, or equal share.
 - Float- and Decimal-based landed-cost and margin calculations.
 - Supplier quote comparison in a shared currency and across currencies.
 - Dated reference exchange-rate retrieval through Frankfurter, with conversion
