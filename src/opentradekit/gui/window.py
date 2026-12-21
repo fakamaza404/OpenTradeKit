@@ -9,6 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QStandardPaths
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
+    QComboBox,
     QFileDialog,
     QFormLayout,
     QFrame,
@@ -31,6 +32,7 @@ from opentradekit import (
     load_supplier_quotes_csv, load_supplier_quotes_excel,
 )
 from opentradekit.database import LocalStore
+from opentradekit.shipment import ShipmentCharge, ShipmentLine, allocate_shipment_charges
 
 
 APP_STYLE = """
@@ -100,9 +102,7 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self._overview_page())
         self.pages.addWidget(self._landed_cost_page())
         self.pages.addWidget(self._supplier_page())
-        self.pages.addWidget(self._placeholder_page(
-            "Shipment Costs", "Allocate shared freight and handling charges across shipment lines."
-        ))
+        self.pages.addWidget(self._shipment_page())
         self.pages.addWidget(self._placeholder_page(
             "Trade Documents", "Create and export commercial invoices, proforma invoices and packing lists."
         ))
@@ -138,6 +138,91 @@ class MainWindow(QMainWindow):
         layout.addWidget(card)
         layout.addStretch()
         return page
+
+    def _shipment_page(self) -> QWidget:
+        page, layout = self._page_shell("Shipment Cost Allocation", "Allocate shared charges by value, quantity, weight, volume or equally.")
+        card, card_layout = panel()
+        self.shipment_lines = QTableWidget(3, 5)
+        self.shipment_lines.setHorizontalHeaderLabels(["Goods line", "Quantity", "Goods value", "Weight kg", "Volume m3"])
+        self.shipment_lines.verticalHeader().setVisible(False)
+        for row in range(3):
+            vals = ["Line " + str(row + 1), "1", "0", "0", "0"]
+            for col, value in enumerate(vals):
+                self.shipment_lines.setItem(row, col, QTableWidgetItem(value))
+        card_layout.addWidget(self.shipment_lines)
+        add_line = QPushButton("Add goods line")
+        add_line.clicked.connect(self._add_shipment_line)
+        card_layout.addWidget(add_line, alignment=Qt.AlignmentFlag.AlignLeft)
+        card_layout.addWidget(QLabel("Shared charges — enter all amounts in the same currency"))
+        self.shipment_charges = QTableWidget(2, 3)
+        self.shipment_charges.setHorizontalHeaderLabels(["Charge", "Amount", "Basis"])
+        self.shipment_charges.verticalHeader().setVisible(False)
+        for row, name in enumerate(["Freight", "Insurance"]):
+            self.shipment_charges.setItem(row, 0, QTableWidgetItem(name))
+            self.shipment_charges.setItem(row, 1, QTableWidgetItem("0"))
+            combo = QComboBox()
+            combo.addItems(["value", "equal", "quantity", "weight", "volume"])
+            self.shipment_charges.setCellWidget(row, 2, combo)
+        card_layout.addWidget(self.shipment_charges)
+        add_charge = QPushButton("Add charge")
+        add_charge.clicked.connect(self._add_shipment_charge)
+        card_layout.addWidget(add_charge, alignment=Qt.AlignmentFlag.AlignLeft)
+        calculate = QPushButton("Allocate costs")
+        calculate.clicked.connect(self._calculate_shipment_allocation)
+        card_layout.addWidget(calculate, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.shipment_results = QTableWidget(0, 3)
+        self.shipment_results.setHorizontalHeaderLabels(["Goods line", "Charge breakdown", "Total allocated"])
+        self.shipment_results.verticalHeader().setVisible(False)
+        card_layout.addWidget(self.shipment_results)
+        layout.addWidget(card)
+        layout.addStretch()
+        return page
+
+    def _add_shipment_line(self) -> None:
+        row = self.shipment_lines.rowCount()
+        self.shipment_lines.insertRow(row)
+        for col, value in enumerate(["Line " + str(row + 1), "1", "0", "0", "0"]):
+            self.shipment_lines.setItem(row, col, QTableWidgetItem(value))
+
+    def _add_shipment_charge(self) -> None:
+        row = self.shipment_charges.rowCount()
+        self.shipment_charges.insertRow(row)
+        self.shipment_charges.setItem(row, 0, QTableWidgetItem("Charge " + str(row + 1)))
+        self.shipment_charges.setItem(row, 1, QTableWidgetItem("0"))
+        combo = QComboBox()
+        combo.addItems(["value", "equal", "quantity", "weight", "volume"])
+        self.shipment_charges.setCellWidget(row, 2, combo)
+
+    def _calculate_shipment_allocation(self) -> None:
+        try:
+            lines = []
+            for row in range(self.shipment_lines.rowCount()):
+                vals = []
+                for col in range(5):
+                    item = self.shipment_lines.item(row, col)
+                    vals.append(item.text().strip() if item else "")
+                if any(vals):
+                    lines.append(ShipmentLine(vals[0], vals[1], vals[2], vals[3], vals[4]))
+            charges = []
+            for row in range(self.shipment_charges.rowCount()):
+                name_item = self.shipment_charges.item(row, 0)
+                amount_item = self.shipment_charges.item(row, 1)
+                name = name_item.text().strip() if name_item else ""
+                amount = amount_item.text().strip() if amount_item else ""
+                if name or amount:
+                    combo = self.shipment_charges.cellWidget(row, 2)
+                    charges.append(ShipmentCharge(name, amount, combo.currentText()))
+            results = allocate_shipment_charges(lines, charges)
+        except (ValueError, InvalidOperation) as exc:
+            QMessageBox.warning(self, "Allocation failed", str(exc))
+            return
+        self.shipment_results.setRowCount(len(results))
+        for row, result in enumerate(results):
+            breakdown = "; ".join(name + ": " + format(amount, ",.2f") for name, amount in result.allocations)
+            for col, value in enumerate([result.line_id, breakdown or "—", format(result.total, ",.2f")]):
+                item = QTableWidgetItem(value)
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.shipment_results.setItem(row, col, item)
 
     def _landed_cost_page(self) -> QWidget:
         page, layout = self._page_shell(
