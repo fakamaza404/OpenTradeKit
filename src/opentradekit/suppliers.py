@@ -5,6 +5,7 @@ from math import isfinite
 from typing import Iterable
 
 from .calculations import LandedCost, calculate_landed_cost
+from .exchange_rates import ExchangeRate
 
 
 @dataclass(frozen=True)
