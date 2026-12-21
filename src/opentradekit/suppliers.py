@@ -81,6 +81,8 @@ def convert_supplier_quote(
         raise ValueError("target_currency must be a non-empty currency code")
     if not isinstance(quote.currency, str):
         raise ValueError("source currency must be a non-empty currency code")
+    if not isinstance(quote.supplier, str) or not quote.supplier.strip():
+        raise ValueError("supplier name must be a non-empty string")
 
     source_currency = quote.currency.strip().upper()
     target = target_currency.strip().upper()
@@ -90,6 +92,8 @@ def convert_supplier_quote(
     if not target or len(target) != 3 or not target.isascii() or not target.isalpha():
         raise ValueError("target_currency must be a three-letter ASCII currency code")
 
+    if isinstance(exchange_rate, bool):
+        raise ValueError("exchange_rate must be a number")
     try:
         rate = float(exchange_rate)
     except (TypeError, ValueError, OverflowError) as exc:
