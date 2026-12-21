@@ -318,8 +318,6 @@ def import_trade_document_csv(file_path: str | Path) -> TradeDocument:
 
     try:
         issue_date = date.fromisoformat(first["issue_date"])
-        if isinstance(issue_date, datetime):
-            raise ValueError("issue_date must be a date, not a datetime")
         return TradeDocument(
             document_type=first["document_type"],
             document_number=first["document_number"],
