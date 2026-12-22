@@ -37,6 +37,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install ".[desktop,excel]" pyinstaller
+      - name: Smoke-test desktop window
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -c "from PySide6.QtWidgets import QApplication; from opentradekit.gui.window import MainWindow; app = QApplication([]); window = MainWindow(); assert window.windowTitle() == 'OpenTradeKit'; window.close()"
       - name: Build application
         run: pyinstaller --noconfirm --clean --windowed --name OpenTradeKit --paths src --collect-all PySide6 src/opentradekit/desktop.py
       - name: Package macOS application
