@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from opentradekit import (
     DecimalSupplierQuote, calculate_landed_cost_decimal, compare_suppliers_decimal,
     get_incoterm, list_incoterms, load_supplier_quotes_csv, load_supplier_quotes_excel,
+    export_trade_document_pdf,
 )
 from opentradekit.database import LocalStore
 from opentradekit.history_export import export_history_csv, export_history_excel
