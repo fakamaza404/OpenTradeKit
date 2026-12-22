@@ -12,6 +12,7 @@ from .window import MainWindow
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("OpenTradeKit")
+    app.setApplicationVersion("0.1.0")
     app.setOrganizationName("OpenTradeKit")
     app.setStyle("Fusion")
 
