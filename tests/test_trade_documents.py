@@ -180,3 +180,94 @@ def test_trade_document_rejects_datetime_as_issue_date(parties):
             "commercial_invoice", "INV-DATE", datetime(2026, 12, 21, 12, 30),
             seller, buyer, "USD", (TradeLineItem("Item", 1, "pcs", 1),),
         )
+
+
+def test_trade_document_json_round_trip_preserves_decimal_values(tmp_path, parties):
+    from opentradekit import (
+        export_trade_document_json,
+        import_trade_document_json,
+    )
+
+    seller, buyer = parties
+    original = TradeDocument(
+        "commercial_invoice", "INV-JSON", date(2026, 12, 22),
+        seller, buyer, "USD",
+        (
+            TradeLineItem(
+                "Precision component", "2.5", "pcs", "0.123456789",
+                packages=1, net_weight_kg="0.00001", gross_weight_kg="0.00002",
+            ),
+        ),
+        incoterm_code="CIP", named_place="Ashgabat, Turkmenistan",
+    )
+    path = tmp_path / "invoice.json"
+    export_trade_document_json(original, path)
+
+    assert import_trade_document_json(path) == original
+
+
+def test_trade_document_json_rejects_unsupported_schema_version(tmp_path, parties):
+    import json
+    from opentradekit import export_trade_document_json, import_trade_document_json
+
+    seller, buyer = parties
+    document = TradeDocument(
+        "commercial_invoice", "INV-VERSION", date(2026, 12, 22),
+        seller, buyer, "USD", (TradeLineItem("Item", 1, "pcs", 2),),
+    )
+    path = tmp_path / "version.json"
+    export_trade_document_json(document, path)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["schema_version"] = 2
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="schema_version"):
+        import_trade_document_json(path)
+
+
+def test_trade_document_json_rejects_duplicate_object_keys(tmp_path):
+    from opentradekit import import_trade_document_json
+
+    path = tmp_path / "duplicate.json"
+    path.write_text('{"schema_version":1,"schema_version":1,"document":{}}', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="duplicate JSON object key"):
+        import_trade_document_json(path)
+
+
+def test_trade_document_json_rejects_tampered_line_total(tmp_path, parties):
+    import json
+    from opentradekit import export_trade_document_json, import_trade_document_json
+
+    seller, buyer = parties
+    document = TradeDocument(
+        "commercial_invoice", "INV-TAMPER-JSON", date(2026, 12, 22),
+        seller, buyer, "USD", (TradeLineItem("Item", 2, "pcs", "5"),),
+    )
+    path = tmp_path / "tampered.json"
+    export_trade_document_json(document, path)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["document"]["items"][0]["line_total"] = "999"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="line_total"):
+        import_trade_document_json(path)
+
+
+def test_trade_document_json_rejects_unknown_fields(tmp_path, parties):
+    import json
+    from opentradekit import export_trade_document_json, import_trade_document_json
+
+    seller, buyer = parties
+    document = TradeDocument(
+        "commercial_invoice", "INV-EXTRA", date(2026, 12, 22),
+        seller, buyer, "USD", (TradeLineItem("Item", 1, "pcs", 2),),
+    )
+    path = tmp_path / "extra.json"
+    export_trade_document_json(document, path)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["document"]["unexpected"] = "must not be ignored"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="unknown fields"):
+        import_trade_document_json(path)

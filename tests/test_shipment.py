@@ -104,3 +104,77 @@ def test_invalid_basis_values_rejected():
 def test_invalid_line_type_rejected():
     with pytest.raises(ValueError, match="ShipmentLine"):
         allocate_shipment_charges(["A"], [ShipmentCharge("Freight", "10")])
+
+
+def test_allocates_by_volume_and_keeps_each_charge_total():
+    result = allocate_shipment_charges(
+        [
+            ShipmentLine("A", volume="0.5"),
+            ShipmentLine("B", volume="1.5"),
+            ShipmentLine("C", volume="2"),
+        ],
+        [
+            ShipmentCharge("Container freight", "400", "volume"),
+            ShipmentCharge("Port handling", "80", "equal"),
+        ],
+    )
+
+    assert [line.line_id for line in result] == ["A", "B", "C"]
+    assert sum((line.allocations[0][1] for line in result), Decimal("0")) == Decimal("400")
+    assert sum((line.allocations[1][1] for line in result), Decimal("0")) == Decimal("80")
+    equal_share = Decimal("80") / Decimal("3")
+    assert [line.total for line in result] == [
+        Decimal("50") + equal_share,
+        Decimal("150") + equal_share,
+        Decimal("200") + (Decimal("80") - equal_share * 2),
+    ]
+
+
+def test_zero_charge_is_allocated_as_zero():
+    result = allocate_shipment_charges(
+        [ShipmentLine("A", goods_value="1"), ShipmentLine("B", goods_value="3")],
+        [ShipmentCharge("No charge", "0", "value")],
+    )
+
+    assert [line.total for line in result] == [Decimal("0"), Decimal("0")]
+
+
+def test_blank_line_identifier_rejected():
+    with pytest.raises(ValueError, match="line_id"):
+        allocate_shipment_charges(
+            [ShipmentLine("   ")],
+            [ShipmentCharge("Freight", "10")],
+        )
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "-0.01", True])
+def test_non_finite_or_negative_line_basis_rejected(value):
+    with pytest.raises(ValueError):
+        allocate_shipment_charges(
+            [ShipmentLine("A", weight=value)],
+            [ShipmentCharge("Freight", "10", "weight")],
+        )
+
+
+def test_invalid_charge_record_rejected():
+    with pytest.raises(ValueError, match="ShipmentCharge"):
+        allocate_shipment_charges([ShipmentLine("A")], ["Freight"])
+
+
+def test_blank_charge_description_rejected():
+    with pytest.raises(ValueError, match="description"):
+        allocate_shipment_charges(
+            [ShipmentLine("A", goods_value="1")],
+            [ShipmentCharge("   ", "10", "value")],
+        )
+
+
+def test_no_charges_returns_zero_allocations_for_each_line():
+    result = allocate_shipment_charges(
+        [ShipmentLine("A"), ShipmentLine("B")],
+        [],
+    )
+
+    assert [line.line_id for line in result] == ["A", "B"]
+    assert [line.allocations for line in result] == [(), ()]
+    assert [line.total for line in result] == [Decimal("0"), Decimal("0")]

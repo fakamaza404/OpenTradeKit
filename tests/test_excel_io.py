@@ -383,3 +383,39 @@ def test_trade_document_excel_import_requires_opentradekit_layout(tmp_path):
 
     with pytest.raises(ValueError, match="recognized OpenTradeKit"):
         load_trade_document_excel(path)
+
+
+def test_trade_document_excel_preserves_cyrillic_and_long_item_table(tmp_path):
+    seller = TradeParty("Экспортёр ООО", "ул. Туркменбаши, 10", "Туркменистан")
+    buyer = TradeParty("Импортёр Ltd", "Moscow, Russia", "Россия")
+    original = TradeDocument(
+        "commercial_invoice",
+        "КС-2026-001",
+        date(2026, 12, 22),
+        seller,
+        buyer,
+        "USD",
+        tuple(
+            TradeLineItem(
+                f"Запасная часть №{index:03d}",
+                "1.5",
+                "шт.",
+                "12.34",
+                hs_code="841370",
+                country_of_origin="Китай",
+            )
+            for index in range(1, 81)
+        ),
+    )
+    path = tmp_path / "cyrillic_long_invoice.xlsx"
+
+    save_trade_document_excel(original, path)
+    workbook = openpyxl.load_workbook(path, data_only=False)
+    sheet = workbook["Commercial Invoice"]
+    assert sheet["B3"].value == "КС-2026-001"
+    assert sheet["B14"].value == "Запасная часть №001"
+    assert sheet["B93"].value == "Запасная часть №080"
+    workbook.close()
+
+    restored = load_trade_document_excel(path)
+    assert restored == original

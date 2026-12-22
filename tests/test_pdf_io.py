@@ -56,3 +56,37 @@ def test_export_pdf_rejects_missing_custom_font(tmp_path):
         export_trade_document_pdf(
             sample(), tmp_path / "font.pdf", font_path=tmp_path / "missing.ttf"
         )
+
+
+def test_export_pdf_long_invoice_spans_multiple_pages_and_repeats_table_header(tmp_path):
+    original = sample()
+    document = TradeDocument(
+        original.document_type,
+        original.document_number,
+        original.issue_date,
+        original.seller,
+        original.buyer,
+        original.currency,
+        tuple(
+            TradeLineItem(
+                f"Industrial pump component {index:03d}",
+                1,
+                "pcs",
+                "12.50",
+                hs_code="841370",
+                country_of_origin="China",
+            )
+            for index in range(1, 121)
+        ),
+        incoterm_code=original.incoterm_code,
+        named_place=original.named_place,
+        payment_terms=original.payment_terms,
+    )
+    path = tmp_path / "long_invoice.pdf"
+
+    export_trade_document_pdf(document, path)
+
+    data = path.read_bytes()
+    assert data.startswith(b"%PDF-")
+    # Match page objects, excluding the /Pages page-tree object.
+    assert len(re.findall(rb"/Type\s*/Page\b", data)) >= 3

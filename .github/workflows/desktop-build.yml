@@ -1,0 +1,58 @@
+name: Desktop builds
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main", "feature/desktop-app"]
+    paths:
+      - "src/opentradekit/**"
+      - "pyproject.toml"
+      - "tests/**"
+      - ".github/workflows/desktop-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS Apple Silicon
+            os: macos-15
+            artifact: OpenTradeKit-macOS
+          - platform: Windows x64
+            os: windows-latest
+            artifact: OpenTradeKit-Windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install desktop dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[desktop,excel]" pyinstaller
+      - name: Smoke-test desktop window
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -c "from PySide6.QtWidgets import QApplication; from opentradekit.gui.window import MainWindow; app = QApplication([]); window = MainWindow(); assert window.windowTitle() == 'OpenTradeKit'; window.close()"
+      - name: Build application
+        run: pyinstaller --noconfirm --clean --windowed --name OpenTradeKit --paths src --collect-all PySide6 src/opentradekit/desktop.py
+      - name: Package macOS application
+        if: runner.os == 'macOS'
+        run: |
+          cd dist
+          ditto -c -k --sequesterRsrc --keepParent OpenTradeKit.app OpenTradeKit-macOS.zip
+      - name: Package Windows application
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path dist/OpenTradeKit -DestinationPath dist/OpenTradeKit-Windows.zip
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/*.zip
+          if-no-files-found: error
