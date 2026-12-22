@@ -5,8 +5,7 @@ on:
   push:
     branches: ["main", "feature/desktop-app"]
     paths:
-      - "src/opentradekit/gui/**"
-      - "src/opentradekit/desktop.py"
+      - "src/opentradekit/**"
       - "pyproject.toml"
       - "tests/**"
       - ".github/workflows/desktop-build.yml"
